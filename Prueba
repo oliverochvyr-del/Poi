@@ -3802,8 +3802,27 @@ do
         Callback = function(v)
             noclipOn = v
             if v then
-                noclipConn = RunService.Stepped:Connect(function()
-                    if noclipOn then noclipSet(true) end
+                if noclipConn then noclipConn:Disconnect() end
+                -- como el fly: se mueve por CFrame y se quitan colisiones cada frame,
+                -- así no te saca de la pared ni te devuelve
+                noclipConn = RunService.Heartbeat:Connect(function(dt)
+                    if not noclipOn then return end
+                    local c = player.Character
+                    local r = c and c:FindFirstChild("HumanoidRootPart")
+                    local h = c and c:FindFirstChildOfClass("Humanoid")
+                    if not r or not h or h.Health <= 0 then return end
+                    for _, p in ipairs(c:GetDescendants()) do
+                        if p:IsA("BasePart") and p.CanCollide then
+                            if noclipSaved[p] == nil then noclipSaved[p] = true end
+                            p.CanCollide = false
+                        end
+                    end
+                    local move = h.MoveDirection
+                    if move.Magnitude > 0.05 then
+                        r.CFrame = r.CFrame + move.Unit * 55 * dt
+                    end
+                    r.AssemblyLinearVelocity = Vector3.zero
+                    r.AssemblyAngularVelocity = Vector3.zero
                 end)
             else
                 if noclipConn then noclipConn:Disconnect() noclipConn = nil end
