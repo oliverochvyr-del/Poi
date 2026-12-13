@@ -2722,53 +2722,6 @@ Aimbot:Toggle({ Title = "silent aim [fov]", Value = false, Callback = function(v
 Aimbot:Toggle({ Title = "mostrar fov", Value = false, Callback = function(v) fovVisiblePreference = v end })
 Aimbot:Slider({ Title = "tamaño del fov", Value = { Min = 10, Max = 800, Default = 120 }, Callback = function(v) fovRadius = v end })
 Movimiento:Section({ Title = "movimiento", Icon = "zap", Opened = true })
-
--- Atravesar paredes (noclip) — del script ONYXHUB
-do
-    local RunService = game:GetService("RunService")
-    local Players = game:GetService("Players")
-    local LP = Players.LocalPlayer
-    local noclipConnection = nil
-
-    local function setCharNoClip(char, on)
-        if not char then return end
-        for _, part in pairs(char:GetDescendants()) do
-            if part:IsA("BasePart") then
-                pcall(function() part.CanCollide = not on end)
-            end
-        end
-    end
-
-    Movimiento:Toggle({
-        Title = "atravesar paredes",
-        Desc = "Noclip: atraviesas paredes y objetos",
-        Value = false,
-        Callback = function(s)
-            if s then
-                if not noclipConnection then
-                    noclipConnection = RunService.Stepped:Connect(function()
-                        local char = LP.Character
-                        if char then
-                            for _, part in pairs(char:GetDescendants()) do
-                                if part:IsA("BasePart") then
-                                    part.CanCollide = false
-                                end
-                            end
-                        end
-                    end)
-                end
-            else
-                if noclipConnection then
-                    noclipConnection:Disconnect()
-                    noclipConnection = nil
-                end
-                -- restaurar colisión al apagar
-                setCharNoClip(LP.Character, false)
-            end
-        end
-    })
-end
-
 -- Invisible + botón fantasma fijo (activar/desactivar)
 do
     local RunService = game:GetService("RunService")
