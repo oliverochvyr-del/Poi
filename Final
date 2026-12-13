@@ -3352,7 +3352,7 @@ do
     -- FLY V2
     local flyEnabled = false
     local flyWanted = false
-    local flySpeed = 55
+    local flySpeed = 55 -- fija, sin slider
     local FLY_ACCEL = 25
     local FLY_MAX_SPEED = 150
     local flyConn = nil
@@ -3728,11 +3728,6 @@ do
                 flyStop()
             end
         end
-    })
-    Movimiento:Slider({
-        Title = "fly v2 velocidad",
-        Value = { Min = 10, Max = 150, Default = 55 },
-        Callback = function(v) flySpeed = v end
     })
 
 
@@ -6184,4 +6179,4 @@ do
     })
 end
 
-if CKOHUB.FinishInitialization
+if CKOHUB.FinishInitialization then CKOHUB:FinishInitialization() end
