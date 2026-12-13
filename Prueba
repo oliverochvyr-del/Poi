@@ -3352,7 +3352,7 @@ do
     -- FLY V2
     local flyEnabled = false
     local flyWanted = false
-    local flySpeed = 55
+    local flySpeed = 55 -- fija
     local FLY_ACCEL = 25
     local FLY_MAX_SPEED = 150
     local flyConn = nil
@@ -3718,7 +3718,7 @@ do
     -- ===== FLY V2 MODO TP (teletransporte por pasos) + NOCLIP WALL =====
     local yisusOn = false
     local yisusConn = nil
-    local yisusSpeed = 55
+    local yisusSpeed = 55 -- fija
     local noclipOn = false
     local noclipConn = nil
     local noclipSaved = {}
@@ -3794,18 +3794,6 @@ do
         end
     end
 
-    Movimiento:Toggle({
-        Title = "fly v2 modo tp",
-        Default = false,
-        Callback = function(v)
-            if v then yisusStart() else yisusStop() end
-        end
-    })
-    Movimiento:Slider({
-        Title = "fly v2 tp velocidad",
-        Value = { Min = 10, Max = 150, Default = 55 },
-        Callback = function(v) yisusSpeed = v end
-    })
 
     Movimiento:Section({ Title = "noclip wall", Icon = "layers" })
     Movimiento:Toggle({
@@ -3837,11 +3825,6 @@ do
                 flyStop()
             end
         end
-    })
-    Movimiento:Slider({
-        Title = "fly v2 velocidad",
-        Value = { Min = 10, Max = 150, Default = 55 },
-        Callback = function(v) flySpeed = v end
     })
 
 
