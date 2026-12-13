@@ -3353,7 +3353,7 @@ do
     local flyEnabled = false
     local flyWanted = false
     local flySpeed = 55
-    local FLY_ACCEL = 7
+    local FLY_ACCEL = 25
     local FLY_MAX_SPEED = 150
     local flyConn = nil
     local flyInput = { f = false, b = false, l = false, r = false, u = false, d = false }
@@ -3495,8 +3495,8 @@ do
         if flyTouchGui then
             pcall(function() flyTouchGui.Enabled = true end)
         end
-        flyMoveFrame.Visible = true
-        flyUpFrame.Visible = true
+        flyMoveFrame.Visible = false
+        flyUpFrame.Visible = false
         if flyConn then flyConn:Disconnect() end
         local vel = Vector3.zero
         flyConn = RunService.Heartbeat:Connect(function(dt)
@@ -4416,16 +4416,24 @@ do
         end
     end
 
+    local function clearHeadlessAll()
+        for _, c in ipairs({ player.Character, State01 and State01.shell }) do
+            if c then
+                for _, ch in ipairs(c:GetChildren()) do
+                    if ch.Name == "CKO_Headless" then pcall(function() ch:Destroy() end) end
+                end
+            end
+        end
+        insertedHeadlessAccessory = nil
+    end
+
     local function setHeadless(enabled)
         local character = vestChar()
         if not character then return end
         if enabled then
             character:WaitForChild("Head", 2)
             setHeadlessTransparency(true)
-            if insertedHeadlessAccessory and insertedHeadlessAccessory.Parent ~= character then
-                insertedHeadlessAccessory = nil
-            end
-            if insertedHeadlessAccessory then return end
+            clearHeadlessAll()
             local success, result = pcall(function()
                 return game:GetObjects("rbxassetid://" .. tostring(HEADLESS_ASSET_ID))
             end)
@@ -4451,15 +4459,13 @@ do
                     else
                         model.Parent = character
                     end
+                    model.Name = "CKO_Headless"
                     insertedHeadlessAccessory = model
                 end
             end
         else
             setHeadlessTransparency(false)
-            if insertedHeadlessAccessory then
-                pcall(function() insertedHeadlessAccessory:Destroy() end)
-                insertedHeadlessAccessory = nil
-            end
+            clearHeadlessAll()
         end
     end
 
@@ -4474,7 +4480,7 @@ do
         end
         if HeadlessEnabled then
             task.spawn(function()
-                task.wait(0.35)
+                task.wait(1.5)
                 setHeadless(true)
             end)
         end
