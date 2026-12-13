@@ -3542,16 +3542,17 @@ do
             end
 
             -- velocidad objetivo con tope duro y aceleracion suave:
-            -- la posicion que ve el servidor sale de una velocidad coherente,
-            -- sin teletransportes por CFrame y sin velocidad forzada a cero
+            -- movimiento por CFrame: se mueve la posición directamente cada frame
+            -- híbrido: velocidad suave (aceleración/frenado del v28) aplicada por CFrame
             local speed = math.clamp(flySpeed, 1, FLY_MAX_SPEED)
             local target = Vector3.zero
             if move.Magnitude > 0.05 then target = move.Unit * speed end
             vel = vel:Lerp(target, math.clamp(dt * FLY_ACCEL, 0, 1))
             if vel.Magnitude < 0.05 and target == Vector3.zero then vel = Vector3.zero end
-
-            -- compensa la gravedad de este paso para no caer en el aire
-            r.AssemblyLinearVelocity = vel + Vector3.new(0, workspace.Gravity * dt, 0)
+            if vel.Magnitude > 0 then
+                r.CFrame = r.CFrame + vel * dt
+            end
+            r.AssemblyLinearVelocity = Vector3.zero
             r.AssemblyAngularVelocity = Vector3.zero
             if not h.PlatformStand then h.PlatformStand = true end
             for _, part in ipairs(c:GetDescendants()) do
