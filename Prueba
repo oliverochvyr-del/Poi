@@ -4788,7 +4788,7 @@ Visuales:Space()
 Visuales:Divider()
 Visuales:Space()
 
--- ===== EFECTOS: freeze, frostbite, spirit overload (cuerpo + partículas, siguen al personaje) =====
+-- ===== EFECTOS DE MUERTE: elige uno en la lista; aparece donde matas al enemigo =====
 do
 local function assignEffectProperty(instance, property, value)
     instance[property] = value
@@ -6089,30 +6089,18 @@ end
         ["frostbite"] = dmvsCreateFrostbiteTemplate,
         ["spirit overload"] = dmvsCreateSpiritOverloadTemplate,
     }
-    local RunService = game:GetService("RunService")
     local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local Debris = game:GetService("Debris")
     local LP = Players.LocalPlayer
-    local activos = {}
-    local queren = {}
+    local efectoSel = "Ninguno"
 
-    local function apagarEfecto(name)
-        local e = activos[name]
-        if not e then return end
-        if e.conn then e.conn:Disconnect() end
-        if e.root then pcall(function() e.root:Destroy() end) end
-        activos[name] = nil
-    end
-
-    local function encenderEfecto(name)
-        apagarEfecto(name)
+    local function mostrarEfectoEn(name, hrp)
         local builder = EFFECT_BUILDERS[name]
-        local c = LP.Character
-        local hrp = c and c:FindFirstChild("HumanoidRootPart")
         if not builder or not hrp then return end
         local ok, root = pcall(builder)
         if not ok or not root then return end
         root.Parent = workspace
-
         local base = hrp.CFrame
         local piezas = {}
         local function agregar(p)
@@ -6125,8 +6113,10 @@ end
         end
         agregar(root)
         for _, d in ipairs(root:GetDescendants()) do agregar(d) end
-
-        -- partículas, haces y sonidos del efecto
+        -- ubicar en la posición de la víctima
+        for _, it in ipairs(piezas) do
+            if it[1].Parent then it[1].CFrame = base * it[2] end
+        end
         for _, d in ipairs(root:GetDescendants()) do
             if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") then
                 pcall(function() d.Enabled = true end)
@@ -6134,51 +6124,35 @@ end
                 pcall(function() d:Play() end)
             end
         end
-
-        -- el cuerpo del efecto sigue al personaje cada frame
-        local conn = RunService.Heartbeat:Connect(function()
-            local cc = LP.Character
-            local h = cc and cc:FindFirstChild("HumanoidRootPart")
-            if not h then return end
-            local cf = h.CFrame
-            for _, it in ipairs(piezas) do
-                if it[1].Parent then it[1].CFrame = cf * it[2] end
-            end
-        end)
-        activos[name] = { root = root, conn = conn }
+        Debris:AddItem(root, 6)
     end
 
-    local function alternar(name, v)
-        queren[name] = v and true or false
-        if v then encenderEfecto(name) else apagarEfecto(name) end
-    end
-
-    -- al reaparecer, vuelve a poner los efectos que estaban activos
-    LP.CharacterAdded:Connect(function()
-        for name, on in pairs(queren) do
-            if on then
-                task.delay(1, function()
-                    if queren[name] then encenderEfecto(name) end
-                end)
-            end
+    local function engancharMuerte(p)
+        if p == LP then return end
+        local function alCrear(c)
+            local hum = c:WaitForChild("Humanoid", 10)
+            if not hum then return end
+            hum.Died:Connect(function()
+                if efectoSel == "Ninguno" then return end
+                local tag = hum:FindFirstChild("creator")
+                if tag and tag.Value == LP then
+                    local hrp = c:FindFirstChild("HumanoidRootPart")
+                    mostrarEfectoEn(efectoSel, hrp)
+                end
+            end)
         end
-    end)
+        if p.Character then task.spawn(alCrear, p.Character) end
+        p.CharacterAdded:Connect(alCrear)
+    end
+    for _, p in ipairs(Players:GetPlayers()) do engancharMuerte(p) end
+    Players.PlayerAdded:Connect(engancharMuerte)
 
-    Visuales:Section({ Title = "efectos", Icon = "sparkles" })
-    Visuales:Toggle({
-        Title = "freeze",
-        Default = false,
-        Callback = function(v) alternar("freeze", v) end
-    })
-    Visuales:Toggle({
-        Title = "frostbite",
-        Default = false,
-        Callback = function(v) alternar("frostbite", v) end
-    })
-    Visuales:Toggle({
-        Title = "spirit overload",
-        Default = false,
-        Callback = function(v) alternar("spirit overload", v) end
+    Visuales:Section({ Title = "efectos de muerte", Icon = "sparkles" })
+    Visuales:Dropdown({
+        Title = "efecto de muerte",
+        Values = { "Ninguno", "freeze", "frostbite", "spirit overload" },
+        Value = "Ninguno",
+        Callback = function(v) efectoSel = v end
     })
 end
 
