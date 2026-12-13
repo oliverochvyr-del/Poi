@@ -4792,7 +4792,7 @@ Visuales:Section({ Title = "hitbox expander", Icon = "solar:box-bold" })
 local hitboxEnabled = false
 local hitboxInvisible = false
 local hitboxSize = 3.5
-local hitboxColor = Color3.fromRGB(255, 0, 0)
+local hitboxColor = Color3.fromRGB(0, 0, 0)
 
 local function limpiarHitboxes()
     for _, targetPlayer in ipairs(Players:GetPlayers()) do
@@ -4828,7 +4828,7 @@ Visuales:Slider({
 
 Visuales:Colorpicker({
     Title = "color de la hitbox",
-    Default = Color3.fromRGB(255, 0, 0),
+    Default = Color3.fromRGB(0, 0, 0),
     Callback = function(c) hitboxColor = c end
 })
 
@@ -4858,9 +4858,7 @@ task.spawn(function()
                             hitbox.CanCollide = false
                             hitbox.Massless = true
                             hitbox.CanQuery = true
-                            -- centrada un poco más abajo para cubrir los pies (el weld mantiene ese offset)
-                            hitbox.CanTouch = true
-                            hitbox.CFrame = rootPart.CFrame * CFrame.new(0, -tamanoObjetivo.Y * 0.2, 0)
+                            hitbox.CFrame = rootPart.CFrame
                             hitbox.Parent = character
                             local weld = Instance.new("WeldConstraint")
                             weld.Part0 = rootPart
