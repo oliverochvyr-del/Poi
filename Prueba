@@ -2673,8 +2673,12 @@ task.spawn(function()
                         or pChar:FindFirstChild("Torso")
                         or pChar:FindFirstChild("HumanoidRootPart")
                     if targetPart and targetPart:IsA("BasePart") then
-                        hayEnemigoVisible = true
-                        break
+                        gunRayParams.FilterDescendantsInstances = { char, pChar }
+                        local result = workspace:Raycast(originPos, targetPart.Position - originPos, gunRayParams)
+                        if not result then
+                            hayEnemigoVisible = true
+                            break
+                        end
                     end
                 end
             end
@@ -3349,7 +3353,7 @@ do
     local flyEnabled = false
     local flyWanted = false
     local flySpeed = 55
-    local FLY_ACCEL = 7
+    local FLY_ACCEL = 25
     local FLY_MAX_SPEED = 150
     local flyConn = nil
     local flyInput = { f = false, b = false, l = false, r = false, u = false, d = false }
@@ -3491,8 +3495,8 @@ do
         if flyTouchGui then
             pcall(function() flyTouchGui.Enabled = true end)
         end
-        flyMoveFrame.Visible = true
-        flyUpFrame.Visible = true
+        flyMoveFrame.Visible = false
+        flyUpFrame.Visible = false
         if flyConn then flyConn:Disconnect() end
         local vel = Vector3.zero
         flyConn = RunService.Heartbeat:Connect(function(dt)
@@ -3538,16 +3542,17 @@ do
             end
 
             -- velocidad objetivo con tope duro y aceleracion suave:
-            -- la posicion que ve el servidor sale de una velocidad coherente,
-            -- sin teletransportes por CFrame y sin velocidad forzada a cero
+            -- movimiento por CFrame: se mueve la posición directamente cada frame
+            -- híbrido: velocidad suave (aceleración/frenado del v28) aplicada por CFrame
             local speed = math.clamp(flySpeed, 1, FLY_MAX_SPEED)
             local target = Vector3.zero
             if move.Magnitude > 0.05 then target = move.Unit * speed end
             vel = vel:Lerp(target, math.clamp(dt * FLY_ACCEL, 0, 1))
             if vel.Magnitude < 0.05 and target == Vector3.zero then vel = Vector3.zero end
-
-            -- compensa la gravedad de este paso para no caer en el aire
-            r.AssemblyLinearVelocity = vel + Vector3.new(0, workspace.Gravity * dt, 0)
+            if vel.Magnitude > 0 then
+                r.CFrame = r.CFrame + vel * dt
+            end
+            r.AssemblyLinearVelocity = Vector3.zero
             r.AssemblyAngularVelocity = Vector3.zero
             if not h.PlatformStand then h.PlatformStand = true end
             for _, part in ipairs(c:GetDescendants()) do
@@ -3710,6 +3715,115 @@ do
     end
 
     -- UI Movimiento
+    -- ===== FLY V2 MODO TP (teletransporte por pasos) + NOCLIP WALL =====
+    local yisusOn = false
+    local yisusConn = nil
+    local yisusSpeed = 55
+    local noclipOn = false
+    local noclipConn = nil
+    local noclipSaved = {}
+
+    local function yisusMove()
+        local c = player.Character
+        local r = c and c:FindFirstChild("HumanoidRootPart")
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        if not r or not h or h.Health <= 0 then return Vector3.zero end
+        local cam = workspace.CurrentCamera
+        local look, right = cam.CFrame.LookVector, cam.CFrame.RightVector
+        local flatLook = Vector3.new(look.X, 0, look.Z)
+        local flatRight = Vector3.new(right.X, 0, right.Z)
+        if flatLook.Magnitude > 0.01 then flatLook = flatLook.Unit end
+        if flatRight.Magnitude > 0.01 then flatRight = flatRight.Unit end
+        local move = Vector3.zero
+        local stick = h.MoveDirection
+        if stick.Magnitude > 0.05 then
+            move = move + flatLook * stick:Dot(flatLook) + flatRight * stick:Dot(flatRight)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.yAxis end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move = move - Vector3.yAxis end
+        return move
+    end
+
+    local function yisusStop()
+        yisusOn = false
+        if yisusConn then yisusConn:Disconnect() yisusConn = nil end
+        local c = player.Character
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        if h then pcall(function() h.PlatformStand = false end) end
+    end
+
+    local function yisusStart()
+        if yisusOn then return end
+        yisusOn = true
+        if yisusConn then yisusConn:Disconnect() end
+        yisusConn = RunService.Heartbeat:Connect(function(dt)
+            if not yisusOn then return end
+            local c = player.Character
+            local r = c and c:FindFirstChild("HumanoidRootPart")
+            local h = c and c:FindFirstChildOfClass("Humanoid")
+            if not r or not h or h.Health <= 0 then return end
+            local move = yisusMove()
+            -- paso por paso: se teletransporta a donde estás y luego a donde vas (no regresa)
+            if move.Magnitude > 0.05 then
+                local paso = move.Unit * yisusSpeed * dt
+                local destino = r.Position + paso
+                r.CFrame = CFrame.new(r.Position) * (r.CFrame - r.CFrame.Position)
+                r.CFrame = CFrame.new(destino) * (r.CFrame - r.CFrame.Position)
+            end
+            r.AssemblyLinearVelocity = Vector3.zero
+            r.AssemblyAngularVelocity = Vector3.zero
+            if not h.PlatformStand then h.PlatformStand = true end
+        end)
+    end
+
+    local function noclipSet(state)
+        local c = player.Character
+        if state then
+            if not c then return end
+            for _, p in ipairs(c:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    if noclipSaved[p] == nil then noclipSaved[p] = p.CanCollide end
+                    p.CanCollide = false
+                end
+            end
+        else
+            for p, v in pairs(noclipSaved) do
+                if p.Parent then pcall(function() p.CanCollide = v end) end
+            end
+            noclipSaved = {}
+        end
+    end
+
+    Movimiento:Toggle({
+        Title = "fly v2 modo tp",
+        Default = false,
+        Callback = function(v)
+            if v then yisusStart() else yisusStop() end
+        end
+    })
+    Movimiento:Slider({
+        Title = "fly v2 tp velocidad",
+        Value = { Min = 10, Max = 150, Default = 55 },
+        Callback = function(v) yisusSpeed = v end
+    })
+
+    Movimiento:Section({ Title = "noclip wall", Icon = "layers" })
+    Movimiento:Toggle({
+        Title = "noclip wall",
+        Default = false,
+        Callback = function(v)
+            noclipOn = v
+            if v then
+                noclipConn = RunService.Stepped:Connect(function()
+                    if noclipOn then noclipSet(true) end
+                end)
+            else
+                if noclipConn then noclipConn:Disconnect() noclipConn = nil end
+                noclipSet(false)
+            end
+        end
+    })
+
     Movimiento:Section({ Title = "fly v2", Icon = "rocket" })
     Movimiento:Toggle({
         Title = "fly v2",
@@ -4307,6 +4421,16 @@ do
         return player.Character
     end
 
+    local function clearKorbloxAll()
+        for _, c in ipairs({ player.Character, State01 and State01.shell }) do
+            if c then
+                for _, ch in ipairs(c:GetChildren()) do
+                    if ch.Name == "Korblox_RightLeg" then pcall(function() ch:Destroy() end) end
+                end
+            end
+        end
+    end
+
     local KORBLOX_ASSETS = {
         ["Right Leg"] = {
             id = "rbxassetid://139607718",
@@ -4328,8 +4452,7 @@ do
         end
         if not targetPart then return false end
 
-        local oldAsset = character:FindFirstChild("Korblox_" .. itemName:gsub("%s+", ""))
-        if oldAsset then oldAsset:Destroy() end
+        clearKorbloxAll()
 
         for _, partName in ipairs(config.partsToHide) do
             local limb = character:FindFirstChild(partName)
@@ -4369,6 +4492,7 @@ do
     end
 
     local function removeKorblox()
+        clearKorbloxAll()
         local character = vestChar()
         if not character then return end
         local asset = character:FindFirstChild("Korblox_RightLeg")
@@ -4402,16 +4526,24 @@ do
         end
     end
 
+    local function clearHeadlessAll()
+        for _, c in ipairs({ player.Character, State01 and State01.shell }) do
+            if c then
+                for _, ch in ipairs(c:GetChildren()) do
+                    if ch.Name == "CKO_Headless" then pcall(function() ch:Destroy() end) end
+                end
+            end
+        end
+        insertedHeadlessAccessory = nil
+    end
+
     local function setHeadless(enabled)
         local character = vestChar()
         if not character then return end
         if enabled then
             character:WaitForChild("Head", 2)
             setHeadlessTransparency(true)
-            if insertedHeadlessAccessory and insertedHeadlessAccessory.Parent ~= character then
-                insertedHeadlessAccessory = nil
-            end
-            if insertedHeadlessAccessory then return end
+            clearHeadlessAll()
             local success, result = pcall(function()
                 return game:GetObjects("rbxassetid://" .. tostring(HEADLESS_ASSET_ID))
             end)
@@ -4437,15 +4569,13 @@ do
                     else
                         model.Parent = character
                     end
+                    model.Name = "CKO_Headless"
                     insertedHeadlessAccessory = model
                 end
             end
         else
             setHeadlessTransparency(false)
-            if insertedHeadlessAccessory then
-                pcall(function() insertedHeadlessAccessory:Destroy() end)
-                insertedHeadlessAccessory = nil
-            end
+            clearHeadlessAll()
         end
     end
 
@@ -4454,13 +4584,13 @@ do
         insertedHeadlessAccessory = nil
         if KorbloxEnabled then
             task.spawn(function()
-                task.wait(0.35)
+                task.wait(1.5)
                 applyKorblox()
             end)
         end
         if HeadlessEnabled then
             task.spawn(function()
-                task.wait(0.35)
+                task.wait(1.5)
                 setHeadless(true)
             end)
         end
