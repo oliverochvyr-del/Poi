@@ -309,6 +309,7 @@ do
     local keyBinds = {}     -- "KeyName" -> título
     local bindTitleOf = {}  -- título -> "KeyName"
     local listeningFor = nil
+    local bindButtonOf = {}
     local UIS_bind = game:GetService("UserInputService")
     local function avisoBind(msg)
         pcall(function()
@@ -327,6 +328,10 @@ do
         if listeningFor then
             local title = listeningFor
             listeningFor = nil
+            if input.KeyCode == Enum.KeyCode.G then
+                avisoBind("La tecla G está reservada para abrir el hub")
+                return
+            end
             local viejo = bindTitleOf[title]
             if viejo then keyBinds[viejo] = nil end
             if input.KeyCode == Enum.KeyCode.Escape then
@@ -338,6 +343,7 @@ do
                 bindTitleOf[title] = k
                 avisoBind(title .. " -> " .. k)
             end
+            if _G.CKOHUB_RefreshTeclas then pcall(_G.CKOHUB_RefreshTeclas, title) end
             return
         end
         if processed then return end
@@ -364,17 +370,19 @@ do
             reg[opts.Title] = entry
             local el = original(self, opts, ...)
             entry.el = el
-            -- botón debajo de la opción para editar su tecla
-            pcall(function()
-                self:Button({
-                    Title = "tecla: " .. (bindTitleOf[opts.Title] or "ninguna"),
-                    Desc = "Clic y luego presiona una tecla (Esc para quitarla)",
-                    Callback = function()
-                        listeningFor = opts.Title
-                        avisoBind("Presiona una tecla para: " .. opts.Title)
-                    end
-                })
-            end)
+            -- botón delgado debajo de la opción (no aparece en opciones solo mobile)
+            if not string.find(opts.Title, "sólo mobile", 1, true) then
+                pcall(function()
+                    local btn = self:Button({
+                        Title = "tecla: ninguna",
+                        Callback = function()
+                            listeningFor = opts.Title
+                            avisoBind("Presiona una tecla para: " .. opts.Title)
+                        end
+                    })
+                    bindButtonOf[opts.Title] = btn
+                end)
+            end
             return el
         end
         return tab
@@ -3765,30 +3773,16 @@ do
     end
 
     -- UI Movimiento
-    -- Atravesar paredes (noclip de ONYX HUB, tal cual)
-    local noclipConnection = nil
-    Movimiento:Toggle({Title = "noclip", Callback = function(s)
-        if s then
-            if not noclipConnection then
-                noclipConnection = game:GetService("RunService").Stepped:Connect(function()
-                    local player = game:GetService("Players").LocalPlayer
-                    local char = player.Character
-                    if char then
-                        for _, part in pairs(char:GetDescendants()) do
-                            if part:IsA("BasePart") then
-                                part.CanCollide = false
-                            end
-                        end
-                    end
-                end)
-            end
-        else
-            if noclipConnection then
-                noclipConnection:Disconnect()
-                noclipConnection = nil
-            end
-        end
-    end})
+    -- noclip: código de ONYX HUB tal cual (solo cambia el título)
+    do
+        local RunService = game:GetService("RunService")
+        local player = game:GetService("Players").LocalPlayer
+        local noclipConnection = nil
+        Movimiento:Toggle({Title = "noclip", Callback = function(s)
+            if s then if not noclipConnection then noclipConnection = RunService.Stepped:Connect(function() local char = player.Character if char then for _, part in pairs(char:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end end) end
+            else if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end end
+        end})
+    end
 
     Movimiento:Section({ Title = "fly v2", Icon = "rocket" })
     Movimiento:Toggle({
@@ -6291,6 +6285,25 @@ do
 end
 
 if CKOHUB.FinishInitialization then CKOHUB:FinishInitialization() end
+
+-- Panel de teclas activas (Settings)
+do
+    Settings:Section({ Title = "teclas activas", Icon = "keyboard" })
+    local teclasPar = Settings:Paragraph({ Title = "teclas", Desc = "ninguna" })
+    _G.CKOHUB_RefreshTeclas = function()
+        local lineas = {}
+        for titulo, k in pairs(bindTitleOf) do
+            table.insert(lineas, k .. " = " .. titulo)
+        end
+        table.sort(lineas)
+        local texto = (#lineas > 0) and table.concat(lineas, "\n") or "ninguna"
+        pcall(function() teclasPar:SetDesc(texto) end)
+        for titulo, btn in pairs(bindButtonOf) do
+            local k = bindTitleOf[titulo]
+            pcall(function() btn:SetTitle("tecla: " .. (k or "ninguna")) end)
+        end
+    end
+end
 
 -- Tecla G: abre / cierra el hub
 do
