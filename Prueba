@@ -305,6 +305,45 @@ end
 do
     local reg = {}
     _G.CKOHUB_ToggleReg = reg
+    -- ===== TECLAS (PC): botón debajo de cada opción para asignar/quitar tecla =====
+    local keyBinds = {}     -- "KeyName" -> título
+    local bindTitleOf = {}  -- título -> "KeyName"
+    local listeningFor = nil
+    local UIS_bind = game:GetService("UserInputService")
+    local function avisoBind(msg)
+        pcall(function()
+            game:GetService("StarterGui"):SetCore("SendNotification", { Title = "CKO HUB", Text = msg, Duration = 2 })
+        end)
+    end
+    local function alternarPorTitulo(title)
+        local e = reg[title]
+        if not e then return end
+        local nuevo = not e.state
+        if e.el and type(e.el.Set) == "function" then pcall(function() e.el:Set(nuevo) end) end
+        if e.state ~= nuevo and e.cb then pcall(e.cb, nuevo) end
+    end
+    UIS_bind.InputBegan:Connect(function(input, processed)
+        if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        if listeningFor then
+            local title = listeningFor
+            listeningFor = nil
+            local viejo = bindTitleOf[title]
+            if viejo then keyBinds[viejo] = nil end
+            if input.KeyCode == Enum.KeyCode.Escape then
+                bindTitleOf[title] = nil
+                avisoBind("Tecla quitada: " .. title)
+            else
+                local k = input.KeyCode.Name
+                keyBinds[k] = title
+                bindTitleOf[title] = k
+                avisoBind(title .. " -> " .. k)
+            end
+            return
+        end
+        if processed then return end
+        local t2 = keyBinds[input.KeyCode.Name]
+        if t2 then alternarPorTitulo(t2) end
+    end)
     local function injectTab(tab)
         if type(tab) ~= "table" or tab.__CKOHUB_RegInjected then return tab end
         tab.__CKOHUB_RegInjected = true
@@ -325,6 +364,17 @@ do
             reg[opts.Title] = entry
             local el = original(self, opts, ...)
             entry.el = el
+            -- botón debajo de la opción para editar su tecla
+            pcall(function()
+                self:Button({
+                    Title = "tecla: " .. (bindTitleOf[opts.Title] or "ninguna"),
+                    Desc = "Clic y luego presiona una tecla (Esc para quitarla)",
+                    Callback = function()
+                        listeningFor = opts.Title
+                        avisoBind("Presiona una tecla para: " .. opts.Title)
+                    end
+                })
+            end)
             return el
         end
         return tab
@@ -3098,7 +3148,7 @@ local function flyauraSetup(state)
 end
 
 Movimiento:Toggle({
-    Title = "flyaura",
+    Title = "flyaura (sólo mobile)",
     Default = false,
     Callback = function(state)
         local Players = game:GetService("Players")
@@ -3715,6 +3765,31 @@ do
     end
 
     -- UI Movimiento
+    -- Atravesar paredes (noclip de ONYX HUB, tal cual)
+    local noclipConnection = nil
+    Movimiento:Toggle({Title = "noclip", Callback = function(s)
+        if s then
+            if not noclipConnection then
+                noclipConnection = game:GetService("RunService").Stepped:Connect(function()
+                    local player = game:GetService("Players").LocalPlayer
+                    local char = player.Character
+                    if char then
+                        for _, part in pairs(char:GetDescendants()) do
+                            if part:IsA("BasePart") then
+                                part.CanCollide = false
+                            end
+                        end
+                    end
+                end)
+            end
+        else
+            if noclipConnection then
+                noclipConnection:Disconnect()
+                noclipConnection = nil
+            end
+        end
+    end})
+
     Movimiento:Section({ Title = "fly v2", Icon = "rocket" })
     Movimiento:Toggle({
         Title = "fly v2",
@@ -4136,6 +4211,43 @@ do
         end
     end)
 
+    -- Vigilante: si el juego o una compra cambian las animaciones, vuelve a poner las del script
+    local function animsDesincronizadas()
+        if not animacionActualActiva then return false end
+        local char = player.Character
+        local animate = char and char:FindFirstChild("Animate")
+        if not animate then return false end
+        local mapa = {
+            { "idle", "Animation1", animacionActualActiva.Idle },
+            { "idle", "Animation2", animacionActualActiva.Idle2 or animacionActualActiva.Idle },
+            { "walk", "WalkAnim", animacionActualActiva.Walk },
+            { "run", "RunAnim", animacionActualActiva.Run },
+            { "jump", "JumpAnim", animacionActualActiva.Jump },
+            { "climb", "ClimbAnim", animacionActualActiva.Climb },
+            { "fall", "FallAnim", animacionActualActiva.Fall },
+        }
+        for _, m in ipairs(mapa) do
+            local id = m[3]
+            if id then
+                local folder = animate:FindFirstChild(m[1])
+                local anim = folder and folder:FindFirstChild(m[2])
+                if anim and anim:IsA("Animation") and anim.AnimationId ~= "rbxassetid://" .. tostring(id) then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            local ok, bad = pcall(animsDesincronizadas)
+            if ok and bad then
+                pcall(applyCustomAnims, animacionActualActiva)
+            end
+        end
+    end)
+
     local animList = {"Ninguno"}
     for name, _ in pairs(animationData) do table.insert(animList, name) end
     table.sort(animList)
@@ -4525,6 +4637,7 @@ do
         ["hitbox [visible]"] = true,
         ["fly v2"] = true,
         ["flyaura"] = true,
+        ["flyaura (sólo mobile)"] = true,
         ["ocultar hitbox"] = true,
         ["speed"] = true,
         ["speed variacion"] = true,
@@ -6178,3 +6291,25 @@ do
 end
 
 if CKOHUB.FinishInitialization then CKOHUB:FinishInitialization() end
+
+-- Tecla G: abre / cierra el hub
+do
+    local UIS_G = game:GetService("UserInputService")
+    local hubAbierto = true
+    UIS_G.InputBegan:Connect(function(input, processed)
+        if processed then return end
+        if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        if input.KeyCode ~= Enum.KeyCode.G then return end
+        local ok = false
+        if CKOHUB and type(CKOHUB.Toggle) == "function" then
+            ok = pcall(function() CKOHUB:Toggle() end)
+        end
+        if not ok and CKOHUB and type(CKOHUB.Open) == "function" and type(CKOHUB.Close) == "function" then
+            hubAbierto = not hubAbierto
+            ok = pcall(function() if hubAbierto then CKOHUB:Open() else CKOHUB:Close() end end)
+        end
+        if not ok and CKOHUB_UI and type(CKOHUB_UI.Toggle) == "function" then
+            pcall(function() CKOHUB_UI:Toggle() end)
+        end
+    end)
+end
