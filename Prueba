@@ -305,51 +305,6 @@ end
 do
     local reg = {}
     _G.CKOHUB_ToggleReg = reg
-    -- ===== TECLAS (PC): botón debajo de cada opción para asignar/quitar tecla =====
-    local keyBinds = {}     -- "KeyName" -> título
-    local bindTitleOf = {}  -- título -> "KeyName"
-    local listeningFor = nil
-    local bindButtonOf = {}
-    local UIS_bind = game:GetService("UserInputService")
-    local function avisoBind(msg)
-        pcall(function()
-            game:GetService("StarterGui"):SetCore("SendNotification", { Title = "CKO HUB", Text = msg, Duration = 2 })
-        end)
-    end
-    local function alternarPorTitulo(title)
-        local e = reg[title]
-        if not e then return end
-        local nuevo = not e.state
-        if e.el and type(e.el.Set) == "function" then pcall(function() e.el:Set(nuevo) end) end
-        if e.state ~= nuevo and e.cb then pcall(e.cb, nuevo) end
-    end
-    UIS_bind.InputBegan:Connect(function(input, processed)
-        if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
-        if listeningFor then
-            local title = listeningFor
-            listeningFor = nil
-            if input.KeyCode == Enum.KeyCode.G then
-                avisoBind("La tecla G está reservada para abrir el hub")
-                return
-            end
-            local viejo = bindTitleOf[title]
-            if viejo then keyBinds[viejo] = nil end
-            if input.KeyCode == Enum.KeyCode.Escape then
-                bindTitleOf[title] = nil
-                avisoBind("Tecla quitada: " .. title)
-            else
-                local k = input.KeyCode.Name
-                keyBinds[k] = title
-                bindTitleOf[title] = k
-                avisoBind(title .. " -> " .. k)
-            end
-            if _G.CKOHUB_RefreshTeclas then pcall(_G.CKOHUB_RefreshTeclas, title) end
-            return
-        end
-        if processed then return end
-        local t2 = keyBinds[input.KeyCode.Name]
-        if t2 then alternarPorTitulo(t2) end
-    end)
     local function injectTab(tab)
         if type(tab) ~= "table" or tab.__CKOHUB_RegInjected then return tab end
         tab.__CKOHUB_RegInjected = true
@@ -370,19 +325,6 @@ do
             reg[opts.Title] = entry
             local el = original(self, opts, ...)
             entry.el = el
-            -- botón delgado debajo de la opción (no aparece en opciones solo mobile)
-            if not string.find(opts.Title, "sólo mobile", 1, true) then
-                pcall(function()
-                    local btn = self:Button({
-                        Title = "tecla: ninguna",
-                        Callback = function()
-                            listeningFor = opts.Title
-                            avisoBind("Presiona una tecla para: " .. opts.Title)
-                        end
-                    })
-                    bindButtonOf[opts.Title] = btn
-                end)
-            end
             return el
         end
         return tab
@@ -3773,17 +3715,6 @@ do
     end
 
     -- UI Movimiento
-    -- noclip: código de ONYX HUB tal cual (solo cambia el título)
-    do
-        local RunService = game:GetService("RunService")
-        local player = game:GetService("Players").LocalPlayer
-        local noclipConnection = nil
-        Movimiento:Toggle({Title = "noclip", Callback = function(s)
-            if s then if not noclipConnection then noclipConnection = RunService.Stepped:Connect(function() local char = player.Character if char then for _, part in pairs(char:GetDescendants()) do if part:IsA("BasePart") then part.CanCollide = false end end end end) end
-            else if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end end
-        end})
-    end
-
     Movimiento:Section({ Title = "fly v2", Icon = "rocket" })
     Movimiento:Toggle({
         Title = "fly v2",
@@ -6285,25 +6216,6 @@ do
 end
 
 if CKOHUB.FinishInitialization then CKOHUB:FinishInitialization() end
-
--- Panel de teclas activas (Settings)
-do
-    Settings:Section({ Title = "teclas activas", Icon = "keyboard" })
-    local teclasPar = Settings:Paragraph({ Title = "teclas", Desc = "ninguna" })
-    _G.CKOHUB_RefreshTeclas = function()
-        local lineas = {}
-        for titulo, k in pairs(bindTitleOf) do
-            table.insert(lineas, k .. " = " .. titulo)
-        end
-        table.sort(lineas)
-        local texto = (#lineas > 0) and table.concat(lineas, "\n") or "ninguna"
-        pcall(function() teclasPar:SetDesc(texto) end)
-        for titulo, btn in pairs(bindButtonOf) do
-            local k = bindTitleOf[titulo]
-            pcall(function() btn:SetTitle("tecla: " .. (k or "ninguna")) end)
-        end
-    end
-end
 
 -- Tecla G: abre / cierra el hub
 do
