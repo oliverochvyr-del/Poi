@@ -3098,7 +3098,7 @@ local function flyauraSetup(state)
 end
 
 Movimiento:Toggle({
-    Title = "flyaura",
+    Title = "flyaura (sólo mobile)",
     Default = false,
     Callback = function(state)
         local Players = game:GetService("Players")
@@ -4136,6 +4136,43 @@ do
         end
     end)
 
+    -- Vigilante: si el juego o una compra cambian las animaciones, vuelve a poner las del script
+    local function animsDesincronizadas()
+        if not animacionActualActiva then return false end
+        local char = player.Character
+        local animate = char and char:FindFirstChild("Animate")
+        if not animate then return false end
+        local mapa = {
+            { "idle", "Animation1", animacionActualActiva.Idle },
+            { "idle", "Animation2", animacionActualActiva.Idle2 or animacionActualActiva.Idle },
+            { "walk", "WalkAnim", animacionActualActiva.Walk },
+            { "run", "RunAnim", animacionActualActiva.Run },
+            { "jump", "JumpAnim", animacionActualActiva.Jump },
+            { "climb", "ClimbAnim", animacionActualActiva.Climb },
+            { "fall", "FallAnim", animacionActualActiva.Fall },
+        }
+        for _, m in ipairs(mapa) do
+            local id = m[3]
+            if id then
+                local folder = animate:FindFirstChild(m[1])
+                local anim = folder and folder:FindFirstChild(m[2])
+                if anim and anim:IsA("Animation") and anim.AnimationId ~= "rbxassetid://" .. tostring(id) then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            local ok, bad = pcall(animsDesincronizadas)
+            if ok and bad then
+                pcall(applyCustomAnims, animacionActualActiva)
+            end
+        end
+    end)
+
     local animList = {"Ninguno"}
     for name, _ in pairs(animationData) do table.insert(animList, name) end
     table.sort(animList)
@@ -4525,6 +4562,7 @@ do
         ["hitbox [visible]"] = true,
         ["fly v2"] = true,
         ["flyaura"] = true,
+        ["flyaura (sólo mobile)"] = true,
         ["ocultar hitbox"] = true,
         ["speed"] = true,
         ["speed variacion"] = true,
@@ -6178,3 +6216,25 @@ do
 end
 
 if CKOHUB.FinishInitialization then CKOHUB:FinishInitialization() end
+
+-- Tecla G: abre / cierra el hub
+do
+    local UIS_G = game:GetService("UserInputService")
+    local hubAbierto = true
+    UIS_G.InputBegan:Connect(function(input, processed)
+        if processed then return end
+        if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        if input.KeyCode ~= Enum.KeyCode.G then return end
+        local ok = false
+        if CKOHUB and type(CKOHUB.Toggle) == "function" then
+            ok = pcall(function() CKOHUB:Toggle() end)
+        end
+        if not ok and CKOHUB and type(CKOHUB.Open) == "function" and type(CKOHUB.Close) == "function" then
+            hubAbierto = not hubAbierto
+            ok = pcall(function() if hubAbierto then CKOHUB:Open() else CKOHUB:Close() end end)
+        end
+        if not ok and CKOHUB_UI and type(CKOHUB_UI.Toggle) == "function" then
+            pcall(function() CKOHUB_UI:Toggle() end)
+        end
+    end)
+end
