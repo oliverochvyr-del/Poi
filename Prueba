@@ -5009,7 +5009,7 @@ do
 					part.CanCollide = false
 					part.CFrame = position
 					if part.Name ~= "HumanoidRootPart" then
-						part.Color = bodyLookFor("Frostbite")
+						part.Color = FROSTBITE_BODY_COLOR
 						part.Material = Enum.Material.Ice
 						part.MaterialVariant = ""
 					end
@@ -5103,15 +5103,24 @@ do
 				end
 			end
 		end
+		-- centro del efecto (promedio de sus partes) para alinearlo con el centro del personaje
+		local esJelly = string.find(string.lower(tostring(selected)), "jelly", 1, true) ~= nil
+		local centroRel = Vector3.zero
+		if esJelly and #parts > 0 then
+			local suma = Vector3.zero
+			for _, part in ipairs(parts) do
+				suma = suma + CFrame.new(origin.Position):ToObjectSpace(part.CFrame).Position
+			end
+			centroRel = suma / #parts
+		end
 		for _, part in ipairs(parts) do
 			part.Anchored = true
 			part.CanCollide = false
 			part.CanTouch = false
 			part.CanQuery = false
 			part.Massless = true
-			-- solo el jelly baja un poco para quedar a nivel del piso
-			local baja = string.find(string.lower(tostring(selected)), "jelly", 1, true) and 2 or 0
-			part.CFrame = CFrame.new(cf.Position - Vector3.new(0, baja, 0)) * CFrame.new(origin.Position):ToObjectSpace(part.CFrame)
+			local rel = CFrame.new(origin.Position):ToObjectSpace(part.CFrame)
+			part.CFrame = CFrame.new(cf.Position) * CFrame.new(rel.Position - centroRel) * (rel - rel.Position)
 		end
 		for _, part in ipairs(parts) do
 			part.Anchored = not attached[part] or anchoredRoot[findRoot(part)] == part
@@ -5275,6 +5284,7 @@ do
 			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
 				part.Color = color
 				part.Material = material
+				if name == "Freeze" then part.Anchored = true end
 			end
 		end
 	end
