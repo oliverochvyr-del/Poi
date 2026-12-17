@@ -5018,6 +5018,10 @@ do
 		end
 	end
 
+	local function selectedIsFrostbite(name)
+		return tostring(name) == "Frostbite"
+	end
+
 	local function spawnEffect(cf)
 		if not state.enabled then return end
 		local selected = state.selected
@@ -5120,7 +5124,11 @@ do
 			part.CanQuery = false
 			part.Massless = true
 			local rel = CFrame.new(origin.Position):ToObjectSpace(part.CFrame)
-			part.CFrame = CFrame.new(cf.Position) * CFrame.new(rel.Position - centroRel) * (rel - rel.Position)
+			if selectedIsFrostbite(selected) then
+				part.CFrame = cf * origin:ToObjectSpace(part.CFrame)
+			else
+				part.CFrame = CFrame.new(cf.Position) * CFrame.new(rel.Position - centroRel) * (rel - rel.Position)
+			end
 		end
 		for _, part in ipairs(parts) do
 			part.Anchored = not attached[part] or anchoredRoot[findRoot(part)] == part
@@ -5306,7 +5314,7 @@ do
 		local cf = getVictimCFrame(victim)
 		if state.selected == "Frostbite" then freezeFrostbiteVictim(victim) end
 		if state.selected ~= "Frostbite" then pcall(tintVictim, victim, state.selected) end
-		if cf then pcall(spawnEffect, CFrame.new(cf.Position)) end
+		if cf then pcall(spawnEffect, selectedIsFrostbite(state.selected) and cf or CFrame.new(cf.Position)) end
 	end
 
 	local function syncKillEvent()
