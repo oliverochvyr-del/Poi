@@ -4831,6 +4831,7 @@ do
     local Players = game:GetService("Players")
     local player = Players.LocalPlayer
     local Tabs = { Efectos = Visuales }
+    local EFFECTS_URL = "https://raw.githubusercontent.com/Xyraniz/Roblox/refs/heads/main/Scripts/Utilities/Dmvs-Effects.luau"
     local UIElements = {}
     local Window = {
         Notify = function(_, o)
@@ -4847,7 +4848,7 @@ do
 do
 	local TweenService = game:GetService("TweenService")
 	local Debris = game:GetService("Debris")
-	local EFFECTS_URL = "https://raw.githubusercontent.com/Cat-154/Roblox-Tools/refs/heads/main/Tools-Games/Dmvs-Effects.luau"
+	local EFFECTS_URL = "https://raw.githubusercontent.com/Xyraniz/Roblox/refs/heads/main/Scripts/Utilities/Dmvs-Effects.luau"
 	local FROSTBITE_BODY_COLOR = Color3.fromRGB(53, 124, 133)
 	local DEFAULT_EFFECT = "SpiritOverload"
 
