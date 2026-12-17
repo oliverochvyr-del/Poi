@@ -5109,7 +5109,9 @@ do
 			part.CanTouch = false
 			part.CanQuery = false
 			part.Massless = true
-			part.CFrame = CFrame.new(cf.Position) * CFrame.new(origin.Position):ToObjectSpace(part.CFrame)
+			-- solo el jelly baja un poco para quedar a nivel del piso
+			local baja = string.find(string.lower(tostring(selected)), "jelly", 1, true) and 2 or 0
+			part.CFrame = CFrame.new(cf.Position - Vector3.new(0, baja, 0)) * CFrame.new(origin.Position):ToObjectSpace(part.CFrame)
 		end
 		for _, part in ipairs(parts) do
 			part.Anchored = not attached[part] or anchoredRoot[findRoot(part)] == part
