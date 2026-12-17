@@ -2916,8 +2916,8 @@ local function flyauraSetup(state)
         gui.ResetOnSpawn = false
         gui.Parent = PlayerGui
         _G.CKO_FLYAURA_GUI = gui
-        local SPEED = 0.75
-        local V_SPEED = 1.1
+        local SPEED = 2.0
+        local V_SPEED = 2.5
         local mov = {W=false,A=false,S=false,D=false,Up=false,Down=false}
         local presionando = false
         local pad = Instance.new("Frame", gui)
@@ -3050,12 +3050,12 @@ local function flyauraSetup(state)
         conectar(upV,"Up")
         conectar(downV,"Down")
         bajar.MouseButton1Click:Connect(function()
-            SPEED = math.clamp(SPEED - 0.1, 0.2, 3)
-            V_SPEED = math.clamp(V_SPEED - 0.1, 0.2, 3)
+            SPEED = math.clamp(SPEED * 0.5, 0.5, 64)
+            V_SPEED = math.clamp(V_SPEED * 0.5, 0.5, 64)
         end)
         subir.MouseButton1Click:Connect(function()
-            SPEED = math.clamp(SPEED + 0.1, 0.2, 3)
-            V_SPEED = math.clamp(V_SPEED + 0.1, 0.2, 3)
+            SPEED = math.clamp(SPEED * 2, 0.5, 64)
+            V_SPEED = math.clamp(V_SPEED * 2, 0.5, 64)
         end)
         if _G.FlyCon1 then _G.FlyCon1:Disconnect() end
         if _G.FlyCon2 then _G.FlyCon2:Disconnect() end
@@ -3125,8 +3125,8 @@ Movimiento:Toggle({
         gui.ResetOnSpawn = false
         gui.Parent = PlayerGui
         _G.CKO_FLYAURA_GUI = gui
-        local SPEED = 0.75
-        local V_SPEED = 1.1
+        local SPEED = 2.0
+        local V_SPEED = 2.5
         local mov = {W=false,A=false,S=false,D=false,Up=false,Down=false}
         local presionando = false
         local pad = Instance.new("Frame", gui)
@@ -3259,12 +3259,12 @@ Movimiento:Toggle({
         conectar(upV,"Up")
         conectar(downV,"Down")
         bajar.MouseButton1Click:Connect(function()
-            SPEED = math.clamp(SPEED - 0.1, 0.2, 3)
-            V_SPEED = math.clamp(V_SPEED - 0.1, 0.2, 3)
+            SPEED = math.clamp(SPEED * 0.5, 0.5, 64)
+            V_SPEED = math.clamp(V_SPEED * 0.5, 0.5, 64)
         end)
         subir.MouseButton1Click:Connect(function()
-            SPEED = math.clamp(SPEED + 0.1, 0.2, 3)
-            V_SPEED = math.clamp(V_SPEED + 0.1, 0.2, 3)
+            SPEED = math.clamp(SPEED * 2, 0.5, 64)
+            V_SPEED = math.clamp(V_SPEED * 2, 0.5, 64)
         end)
         if _G.FlyCon1 then _G.FlyCon1:Disconnect() end
         if _G.FlyCon2 then _G.FlyCon2:Disconnect() end
