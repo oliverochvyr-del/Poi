@@ -5241,12 +5241,52 @@ do
 
 	local killConn, killPending, killRequest = nil, false, 0
 
+	local TINT_BY_EFFECT = {
+		Freeze = { Color3.fromRGB(170, 230, 255), Enum.Material.Ice },
+		SpiritOverload = { Color3.fromRGB(60, 220, 120), Enum.Material.Neon },
+		Jelly = { Color3.fromRGB(255, 120, 200), Enum.Material.SmoothPlastic },
+	}
+	-- todos los efectos cambian el cuerpo de la víctima (no solo las partículas)
+	local function tintVictim(victim, name)
+		local ch = victim.Character
+		if not ch then return end
+		local conf = TINT_BY_EFFECT[name]
+		local color, material
+		if conf then
+			color, material = conf[1], conf[2]
+		else
+			-- color estable para cualquier otro efecto según su nombre
+			local h = 0
+			for i = 1, #tostring(name) do h = (h * 31 + string.byte(tostring(name), i)) % 360 end
+			color = Color3.fromHSV(h / 360, 0.6, 1)
+			material = Enum.Material.SmoothPlastic
+		end
+		for _, part in ipairs(ch:GetDescendants()) do
+			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+				part.Color = color
+				part.Material = material
+			end
+		end
+	end
+
+	local function freezeIceVictim(victim)
+		local ch = victim.Character
+		if not ch then return end
+		for _, part in ipairs(ch:GetDescendants()) do
+			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+				part.Color = Color3.fromRGB(170, 230, 255)
+				part.Material = Enum.Material.Ice
+			end
+		end
+	end
+
 	local function onKill(killer, victim)
 		if killer ~= player or typeof(victim) ~= "Instance" or not victim:IsA("Player") then return end
 		if not state.enabled then return end
 		local cf = getVictimCFrame(victim)
 		if state.selected == "Frostbite" then freezeFrostbiteVictim(victim) end
-		if cf then pcall(spawnEffect, cf) end
+		if state.selected ~= "Frostbite" then pcall(tintVictim, victim, state.selected) end
+		if cf then pcall(spawnEffect, CFrame.new(cf.Position)) end
 	end
 
 	local function syncKillEvent()
