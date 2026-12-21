@@ -10,7 +10,7 @@ do
         end)
     end
 end
--- renombra cualquier ScreenGui nuevo que haya creado WindUI (principal, notificaciones, dropdowns...)
+
 function _ST.scrub()
     for _, root in ipairs(_ST.roots) do
         pcall(function()
@@ -24,13 +24,13 @@ function _ST.scrub()
         end)
     end
 end
--- contenedor para GUIs propias: gethui() si existe (invisible al juego), si no PlayerGui
+
 function _ST.container()
     local okHui, hui = pcall(function() return gethui and gethui() end)
     if okHui and hui then return hui end
     return game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
 end
--- nombre aleatorio estable por sesion para cada instancia propia
+
 function _ST.tag(key)
     local t = _ST.tags[key]
     if not t then
@@ -74,7 +74,6 @@ task.defer(function()
     end)
 end)
 
--- Neón Open blanco/negro
 task.spawn(function()
     local WHITE = Color3.fromRGB(255, 255, 255)
     local GREY = Color3.fromRGB(200, 200, 210)
@@ -123,7 +122,6 @@ task.spawn(function()
     end
 end)
 
--- ===== Sonido al activar funciones (callback + botones WindUI) =====
 local UISoundEnabled = false
 local UISoundVolume = 0.7
 local PlayUISound
@@ -138,20 +136,19 @@ do
     UIClickSound.Looped = false
     UIClickSound.Parent = SoundService
 
-    -- precargar para que no falle el primer click
     pcall(function()
         ContentProvider:PreloadAsync({ UIClickSound })
     end)
 
     local lastPlay = 0
     PlayUISound = function()
-        -- sonido de activación desactivado
+
         if true then return end
         if not UISoundEnabled then return end
         local now = tick()
         if now - lastPlay < 0.05 then return end
         lastPlay = now
-        -- crear un Sound nuevo cada vez (más fiable en executors)
+        
         pcall(function()
             local parent = game:GetService("SoundService")
             local lp = game:GetService("Players").LocalPlayer
@@ -169,7 +166,7 @@ do
             s:Play()
             game:GetService("Debris"):AddItem(s, 5)
         end)
-        -- backup con el sound fijo
+        
         pcall(function()
             UIClickSound.Volume = math.clamp(UISoundVolume or 0.7, 0, 1)
             UIClickSound.SoundId = "rbxassetid://111933479816547"
@@ -177,7 +174,6 @@ do
         end)
     end
 
-    -- 1) Envolver callbacks de WindUI (Toggle, Button, etc.) — esto SÍ suena al activar silent/autoshoot
     local function wrapCallback(opts)
         if type(opts) ~= "table" then return opts end
         local old = opts.Callback
@@ -193,7 +189,7 @@ do
         if type(tab) ~= "table" then return tab end
         if tab.__CKOHUB_SoundInjected then return tab end
         tab.__CKOHUB_SoundInjected = true
-        -- Solo Toggle y Button = activar funciones (no dropdown/slider/tabs)
+    
         for _, methodName in ipairs({ "Button" }) do
             local original = tab[methodName]
             if type(original) == "function" then
@@ -208,7 +204,6 @@ do
         return tab
     end
 
-    -- envolver CKOHUB:Tab para inyectar en todas las pestañas nuevas
     local oldTab = CKOHUB.Tab
     if type(oldTab) == "function" then
         CKOHUB.Tab = function(self, ...)
@@ -217,8 +212,6 @@ do
         end
     end
 
-    -- Sin enganche global a GuiButtons: el sonido SOLO suena
-    -- cuando se ejecuta el Callback de un Toggle o Button (activar función).
 end
 
 task.spawn(function()
@@ -251,8 +244,7 @@ task.spawn(function()
         tweenIn:Play()
     end
 end)
--- ===== Cargar imagenes embebidas (base64 -> archivo -> asset) =====
--- Necesita writefile y getcustomasset del ejecutor; devuelve nil si faltan.
+
 _G.CKOHUB_B64Asset = function(b64, filename)
     if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then return nil end
     local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -281,7 +273,6 @@ _G.CKOHUB_B64Asset = function(b64, filename)
     return nil
 end
 
--- Animacion al tocar un boton flotante: se inclina y rebota
 _G.CKOHUB_PressAnim = function(btn)
     local TS = game:GetService("TweenService")
     local sc = btn:FindFirstChildOfClass("UIScale")
@@ -301,7 +292,6 @@ _G.CKOHUB_PressAnim = function(btn)
     end)
 end
 
--- Registro de toggles por titulo (lo usan los botones flotantes para activar/apagar funciones)
 do
     local reg = {}
     _G.CKOHUB_ToggleReg = reg
@@ -337,12 +327,8 @@ do
     end
 end
 
--- (persistencia por pestaña Guardado; ver tab más abajo)
-
--- ===== Fondo lobos y luna (textura rbxassetid 94622327614785) =====
--- Pone la imagen dentro de la ventana CKO HUB y oculta la imagen grande de xyr (Nex)
 do
-    local HUB_BG = "rbxthumb://type=Asset&id=94622327614785&w=420&h=420" -- ID de la textura (recurso: 83702940129161)
+    local HUB_BG = "rbxthumb://type=Asset&id=94622327614785&w=420&h=420" 
     local TAG = "CKO_HUB_BG"
 
     local function findWindow()
@@ -367,7 +353,6 @@ do
         return nil
     end
 
-    -- borde rojo de xyr -> negro
     local function blackenRedStrokes(root)
         for _, s in ipairs(root:GetDescendants()) do
             if s:IsA("UIStroke") then
@@ -404,9 +389,6 @@ do
         blackenRedStrokes(win)
     end
 
-
-    -- Reemplaza el botón abrir de xyr por uno propio (textura, borde negro, título)
-    -- y oculta el pill original. El clic del nuestro dispara el clic del original.
     local openPill, openRect = nil, nil
     local openBtnGui = nil
 
@@ -469,7 +451,7 @@ do
 
     local function applyFloat()
         if openPill and openPill.Parent then
-            -- ya reemplazado: mantener posición
+    
             local btn = _G.CKO_OPEN_BTN
             if btn and openRect and btn.Parent then
                 local r = openPill.AbsolutePosition.X > 0 and openPill.AbsolutePosition or openRect
@@ -479,7 +461,7 @@ do
         end
         local d, gui = findPillBtn()
         if not d then return end
-        -- subir al elemento de nivel superior del pill (el que se oculta)
+    
         local root = d
         while root.Parent and root.Parent ~= gui and root.Parent:IsA("GuiObject") do
             root = root.Parent
@@ -490,7 +472,7 @@ do
         ensureOpenBtn(gui)
         local btn = _G.CKO_OPEN_BTN
         btn.Position = UDim2.fromOffset(openRect.X, openRect.Y)
-        -- ocultar el pill original (el nuestro toma su lugar)
+
         pcall(function() root.Visible = false end)
     end
 
@@ -1276,7 +1258,7 @@ esPistola = function(tool)
     for _, palabra in ipairs(ignorar) do
         if string.find(nombre, palabra) then return false end
     end
-    -- si tiene Handle y no es cuchillo, tratar como pistola
+
     if tool:FindFirstChild("Handle") then return true end
     return false
 end
@@ -1316,7 +1298,7 @@ local function GetCercanoAtras()
     end
     return cercano
 end
--- Telekill (source 01ROXHUB TELEKILL [SOLO ARMA])
+
 local function LoopAtrasSolo()
     local RS = game:GetService("RunService")
     while AtrasEnabled do
@@ -1334,7 +1316,7 @@ local function LoopAtrasSolo()
                     if not esEnemigoValido(Target) then break end
                     local r = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
                     if not r then break end
-                    -- tele detrás del enemigo + auto shoot
+                    
                     local behind = (TRoot.CFrame * CFrame.new(0, 0, 6)).Position
                     r.CFrame = CFrame.lookAt(behind, TRoot.Position)
                     r.AssemblyLinearVelocity = Vector3.zero
@@ -1350,7 +1332,7 @@ AutoKills:Toggle({
     Title = "kill all pistola",
     Value = false,
     Callback = function(v)
-        -- igual que TELEKILL [SOLO ARMA] del source 01ROXHUB
+    
         AtrasEnabled = v
         altoFireEnabled = v
         autoShootEnabled = v
@@ -1377,7 +1359,7 @@ function ConnectionManager:Cleanup()
         elseif t == "function" then pcall(item) end
     end
 end
--- Kill All Cuchillo (versión SDXZHub)
+
 local KILLALL_MOVE_SPEED               = 39.9
 local KILLALL_APPROACH_DISTANCE        = 2.5
 local KILLALL_APPROACH_TOLERANCE       = 0.35
@@ -1570,7 +1552,6 @@ function KillAll:GetClosestEnemy()
 end
 
 function KillAll:IsInMatch()
-    -- compatible: si hay detectores del hub, usarlos; si fallan, permitir en partida real
     if type(estaEnLobby) == "function" then
         local ok, lobby = pcall(estaEnLobby)
         if ok and lobby then return false end
@@ -1578,7 +1559,6 @@ function KillAll:IsInMatch()
     if type(IsInMatchStrict) == "function" then
         local ok, res = pcall(IsInMatchStrict)
         if ok and res == true then return true end
-        -- si IsInMatchStrict dice false pero no estamos en lobby, igual intentar
         if ok and res == false then
             local char = player and player.Character
             local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1696,7 +1676,7 @@ function KillAll:SwingKnife(dt)
         pcall(function() hum:EquipTool(tool) end)
         if tool.Parent ~= player.Character then return end
     end
-    -- swings instantáneos + hit tipo knife aura (integrado)
+
     for _ = 1, 8 do
         pcall(function() tool:Activate() end)
     end
@@ -1949,8 +1929,6 @@ function KillAll:Update(dt)
         return
     end
 
-    -- Solo esperar 4.5s al INICIO de una ronda nueva (lobby -> partida)
-    -- Si activaste kill all ya dentro de la partida, va instantáneo
     if not self.wasInMatch then
         self.wasInMatch = true
         self.matchReadyAt = os.clock() + 4.5
@@ -2136,8 +2114,6 @@ function KillAll:Start()
     self.wasInMatch = false
     self.matchReadyAt = 0
 
-    -- Si ya estás en partida al activar: instantáneo (sin esperar 4.5)
-    -- Si aún no hay partida, al entrar a la ronda sí espera 4.5
     if self:IsInMatch() then
         self.wasInMatch = true
         self.matchReadyAt = 0
@@ -2229,7 +2205,6 @@ end
 if not player then player = LP or game:GetService("Players").LocalPlayer end
 KillAllInstance = KillAll.new()
 
--- stubs knife aura (se rellenan al cargar el bloque knife aura)
 _G.CKOHUB_StartKnifeAura = _G.CKOHUB_StartKnifeAura or function() end
 _G.CKOHUB_StopKnifeAura = _G.CKOHUB_StopKnifeAura or function() end
 
@@ -2241,14 +2216,14 @@ _G.CKOHUB_SetKillAll = function(Value)
     local ok, err = pcall(function()
         if Value then
             if KillAllInstance then KillAllInstance:Start() end
-            -- knife aura integrado al kill all cuchillo
+        
             if type(_G.CKOHUB_StartKnifeAura) == "function" then
                 _G.CKOHUB_StartKnifeAura()
             end
         else
             if KillAllInstance then KillAllInstance:Stop() end
             if type(_G.CKOHUB_StopKnifeAura) == "function" then
-                -- al desactivar kill all cuchillo siempre paramos el aura del killall
+            
                 _G.CKOHUB_StopKnifeAura()
             end
         end
@@ -2268,7 +2243,6 @@ _G.CKOHUB_KillAllEl = AutoKills:Toggle({
     end
 })
 
--- Boton flotante de kill all cuchillo (mismo estilo que el boton fantasma, con la calavera)
 do
     local DEVIL_B64 = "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"
 
@@ -2295,7 +2269,6 @@ do
         return table.concat(out)
     end
 
-    -- necesita writefile y getcustomasset del ejecutor; si faltan, el boton usa texto
     local function loadDevilImage()
         if type(writefile) ~= "function" or type(getcustomasset) ~= "function" then return nil end
         local path = "CKOHub_skull.png"
@@ -2326,7 +2299,6 @@ do
         gui.DisplayOrder = 9999
         gui.Parent = _ST.container()
 
-        -- debajo del boton fantasma (52 de alto + 10 de separacion)
         local btn = Instance.new("ImageButton")
         btn.Name = "KillButton"
         btn.Size = UDim2.fromOffset(52, 52)
@@ -2383,7 +2355,7 @@ do
             local want = not KillAllEnabled
             _G.CKOHUB_SetKillAll(want)
             updateLook()
-            -- mantiene el switch del menu en el mismo estado (si el elemento lo permite)
+        
             local el = _G.CKOHUB_KillAllEl
             if el then pcall(function() el:Set(KillAllEnabled) end) end
         end)
@@ -2399,7 +2371,6 @@ do
     })
 end
 
--- ===== KNIFE AURA (sin auto-equip, mapa completo / otra base) =====
 do
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
@@ -2426,7 +2397,6 @@ do
             or tool:FindFirstChild("Hit") ~= nil
     end
 
-    -- Solo cuchillo YA equipado (no saca de la mochila)
     local function getEquippedKnife()
         local char = LP.Character
         if not char then return nil end
@@ -2453,7 +2423,6 @@ do
     local remoteCache = setmetatable({}, { __mode = "k" })
     local HIT_PARTS = { "HumanoidRootPart", "Head", "UpperTorso", "Torso" }
 
-    -- los RemoteEvent del cuchillo se buscan una sola vez por tool, no en cada golpe
     local function getHitRemotes(tool)
         local list = remoteCache[tool]
         if list then return list end
@@ -2494,7 +2463,7 @@ do
                 local ok, inMatch = pcall(IsInMatchStrict)
                 if ok and not inMatch then return end
             end
-            -- NO auto-equip: solo si ya tienes el cuchillo en la mano
+
             local tool = getEquippedKnife()
             if not tool then return end
 
@@ -2510,7 +2479,7 @@ do
                 local hum = tchar:FindFirstChildOfClass("Humanoid")
                 local troot = tchar:FindFirstChild("HumanoidRootPart")
                 if not hum or not troot or hum.Health <= 0 then continue end
-                -- sin límite de rango: sirve desde la otra base
+                
                 if not activated then
                     pcall(tool.Activate, tool)
                     activated = true
@@ -2591,7 +2560,6 @@ task.spawn(function()
     gunRayParams.FilterType = Enum.RaycastFilterType.Exclude
     local lastKillUnequip = 0
 
-    -- desequipar al matar
     local function onGotKill()
         local now = tick()
         if now - lastKillUnequip < 0.15 then return end
@@ -2604,7 +2572,6 @@ task.spawn(function()
         end
     end
 
-    -- detectar kills para desequipar
     pcall(function()
         local function hookChar(targetPlayer, character)
             if targetPlayer == LP then return end
@@ -2636,9 +2603,9 @@ task.spawn(function()
 
     while task.wait(0.1) do
         if not autoSacarArmaEnabled then continue end
-        -- solo en partida
+      
         if not IsInMatchStrict or not IsInMatchStrict() then
-            -- fuera de partida: asegurar desequipado
+        
             local char = LP.Character
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             if char and hum then
@@ -2651,7 +2618,7 @@ task.spawn(function()
             continue
         end
         if estaEnLobby and estaEnLobby() then continue end
-        -- mientras fantasma/invisible activo: no equipar
+    
         if _G.InvisActive then continue end
 
         local char = LP.Character
@@ -2685,7 +2652,7 @@ task.spawn(function()
         end
 
         if not hayEnemigoVisible then
-            -- sin enemigos visibles: desequipar arma
+        
             local hasGun = false
             for _, tool in ipairs(char:GetChildren()) do
                 if esPistola and esPistola(tool) then hasGun = true break end
@@ -2702,7 +2669,7 @@ task.spawn(function()
         char = LP.Character
         hum = char and char:FindFirstChildOfClass("Humanoid")
         if not char or not hum then continue end
-        -- recheck invisible right before equip
+    
         if _G.InvisActive then continue end
         pistola = obtenerPistola()
         if not pistola then continue end
@@ -2722,7 +2689,7 @@ Aimbot:Toggle({ Title = "silent aim [fov]", Value = false, Callback = function(v
 Aimbot:Toggle({ Title = "mostrar fov", Value = false, Callback = function(v) fovVisiblePreference = v end })
 Aimbot:Slider({ Title = "tamaño del fov", Value = { Min = 10, Max = 800, Default = 120 }, Callback = function(v) fovRadius = v end })
 Movimiento:Section({ Title = "movimiento", Icon = "zap", Opened = true })
--- Invisible + botón fantasma fijo (activar/desactivar)
+
 do
     local RunService = game:GetService("RunService")
     local Players = game:GetService("Players")
@@ -2756,7 +2723,7 @@ do
 
     local function startInvis()
         _G.InvisActive = true
-        -- no llevar arma mientras fantasma
+    
         pcall(function()
             local char = lp.Character
             local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -2813,7 +2780,6 @@ do
         gui.DisplayOrder = 9999
         gui.Parent = PlayerGui
 
-        -- Posición fija (lado derecho)
         local btn = Instance.new("ImageButton")
         btn.Name = "GhostButton"
         btn.Size = UDim2.fromOffset(52, 52)
@@ -2827,7 +2793,6 @@ do
         btn.Parent = gui
         Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 14)
 
-        -- Logo del fantasma con aureola
         local logo = Instance.new("ImageLabel")
         logo.Name = "Logo"
         logo.Size = UDim2.fromScale(0.88, 0.88)
@@ -2966,13 +2931,13 @@ local function flyauraSetup(state)
             grad.Rotation = 90
             return b
         end
-        -- Todas las flechas de dirección del mismo tamaño (30x30)
-        local up = crearAzul(UDim2.fromOffset(49,8), "↑", 30, 30, "CKOHUB")      -- adelante
-        local left = crearAzul(UDim2.fromOffset(10,42), "←", 30, 30, "CKOHUB")   -- izquierda
-        local right = crearAzul(UDim2.fromOffset(88,42), "→", 30, 30, "CKOHUB")  -- derecha
-        local down = crearAzul(UDim2.fromOffset(49,76), "↓", 30, 30, "CKOHUB")    -- atrás
-        local upV = crearAzul(UDim2.fromOffset(10,110), "▲", 30, 30, "CKOHUB")   -- subir
-        local downV = crearAzul(UDim2.fromOffset(88,110), "▼", 30, 30, "CKOHUB") -- bajar
+
+        local up = crearAzul(UDim2.fromOffset(49,8), "↑", 30, 30, "CKOHUB")      
+        local left = crearAzul(UDim2.fromOffset(10,42), "←", 30, 30, "CKOHUB")   
+        local right = crearAzul(UDim2.fromOffset(88,42), "→", 30, 30, "CKOHUB")  
+        local down = crearAzul(UDim2.fromOffset(49,76), "↓", 30, 30, "CKOHUB")    
+        local upV = crearAzul(UDim2.fromOffset(10,110), "▲", 30, 30, "CKOHUB")   
+        local downV = crearAzul(UDim2.fromOffset(88,110), "▼", 30, 30, "CKOHUB") 
         local bajar = crearAzul(UDim2.fromOffset(6,148), "-", 54, 28, "CKOHUB")
         local subir = crearAzul(UDim2.fromOffset(68,148), "+", 54, 28, "CKOHUB")
         bajar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -3175,7 +3140,7 @@ Movimiento:Toggle({
             grad.Rotation = 90
             return b
         end
-        -- Todas las flechas de dirección del mismo tamaño (30x30)
+
         local up = crearAzul(UDim2.fromOffset(49,8), "↑", 30, 30, "CKOHUB")      -- adelante
         local left = crearAzul(UDim2.fromOffset(10,42), "←", 30, 30, "CKOHUB")   -- izquierda
         local right = crearAzul(UDim2.fromOffset(88,42), "→", 30, 30, "CKOHUB")  -- derecha
@@ -3309,11 +3274,6 @@ Movimiento:Toggle({
 
 end
 
-
-
-
-
--- ===== FLY V2 + SPEED + UNDER MAP, compatible) =====
 do
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
@@ -3321,7 +3281,6 @@ do
     local player = Players.LocalPlayer
     local LP = player
 
-    -- shared drag helper
     local function makeDraggable(guiObject, objectToMove)
         local dragging, dragInput, dragStart, startPos, moved = false, nil, nil, nil, false
         local function isClickInput(input)
@@ -3349,239 +3308,106 @@ do
         end)
     end
 
-    -- FLY V2
-    local flyEnabled = false
-    local flyWanted = false
-    local flySpeed = 55 -- fija, sin slider
-    local FLY_ACCEL = 25
-    local FLY_MAX_SPEED = 150
+    local flyEnabled, flyWanted = false, false
+    local flySpeed = 80
     local flyConn = nil
-    local flyInput = { f = false, b = false, l = false, r = false, u = false, d = false }
-    local flyJumpHeld = false
-    local underJumpHeld = false
-    local underEnabled = false
-    local flyButtons = {}
-    local FLY_ACCENT = Color3.fromRGB(120, 40, 255)
-    local FLY_BTN, FLY_PAD = 46, 8
+    local fly = { pos = nil, flat = Vector3.new(0, 0, -1), up = false, down = false }
+    local underEnabled, underJumpHeld = false, false
+    local FLY_PAD = 8
 
     local flyTouchGui = Instance.new("ScreenGui")
     flyTouchGui.Name = _ST.tag("FlyControls")
     flyTouchGui.ResetOnSpawn = false
     flyTouchGui.DisplayOrder = 998
-    do
-        local okHui, hui = pcall(function() return gethui and gethui() end)
-        flyTouchGui.Parent = (okHui and hui) or player:WaitForChild("PlayerGui")
-    end
+    flyTouchGui.Parent = _ST.container()
 
-    local function makeFlyPanel(ancho, alto, posicion, accent)
-        local frame = Instance.new("Frame")
-        frame.Size = UDim2.fromOffset(ancho, alto)
-        frame.Position = posicion
-        frame.BackgroundColor3 = Color3.fromRGB(17, 0, 60)
-        frame.BackgroundTransparency = 0.2
-        frame.BorderSizePixel = 0
-        frame.Visible = false
-        frame.Parent = flyTouchGui
-        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 16)
-        local s = Instance.new("UIStroke", frame)
-        s.Color = accent; s.Thickness = 1.5; s.Transparency = 0.2
-        makeDraggable(frame, frame)
-        return frame
+    local function makeFlyPanel()
+        local f = Instance.new("Frame")
+        f.Visible = false
+        f.Parent = flyTouchGui
+        return f
     end
+    local function makeHoldButton() end
 
-    local function makeHoldButton(parent, simbolo, anchor, posicion, accent, registro, alPresionar, alSoltar)
+    local function holdButton(text, y, key)
         local b = Instance.new("TextButton")
-        b.Size = UDim2.fromOffset(FLY_BTN, FLY_BTN)
-        b.AnchorPoint = anchor
-        b.Position = posicion
-        b.BackgroundColor3 = accent
-        b.BackgroundTransparency = 0.08
-        b.BorderSizePixel = 0
-        b.AutoButtonColor = false
-        b.Font = Enum.Font.GothamBold
-        b.TextSize = 20
+        b.Text = text
+        b.Position = UDim2.new(1, -66, 0.5, y)
+        b.Size = UDim2.fromOffset(48, 48)
+        b.BackgroundColor3 = Color3.fromRGB(22, 20, 20)
         b.TextColor3 = Color3.fromRGB(255, 255, 255)
-        b.Text = simbolo
-        b.Parent = parent
-        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
-        local sostenido = false
-        local function esClick(i)
-            return i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1
-        end
-        local function soltar()
-            if not sostenido then return end
-            sostenido = false
-            alSoltar()
-        end
+        b.Font = Enum.Font.GothamBold
+        b.TextSize = 18
+        b.BorderSizePixel = 0
+        b.Visible = false
+        b.Parent = flyTouchGui
+        Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
         b.InputBegan:Connect(function(i)
-            if not esClick(i) or sostenido then return end
-            sostenido = true
-            alPresionar()
+            if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+                fly[key] = true
+                i.Changed:Connect(function()
+                    if i.UserInputState == Enum.UserInputState.End then fly[key] = false end
+                end)
+            end
         end)
-        b.InputEnded:Connect(function(i) if esClick(i) then soltar() end end)
-        UserInputService.InputEnded:Connect(function(i) if esClick(i) then soltar() end end)
-        table.insert(registro, function() sostenido = false; alSoltar() end)
         return b
     end
+    local upBtn = holdButton("▲", -80, "up")
+    local downBtn = holdButton("▼", -26, "down")
 
-    local flyMoveFrame = makeFlyPanel(150, 150, UDim2.new(0, 16, 0.5, -75), FLY_ACCENT)
-    makeHoldButton(flyMoveFrame, "▲", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, FLY_PAD), FLY_ACCENT, flyButtons, function() flyInput.f = true end, function() flyInput.f = false end)
-    makeHoldButton(flyMoveFrame, "▼", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -FLY_PAD), FLY_ACCENT, flyButtons, function() flyInput.b = true end, function() flyInput.b = false end)
-    makeHoldButton(flyMoveFrame, "◀", Vector2.new(0, 0.5), UDim2.new(0, FLY_PAD, 0.5, 0), FLY_ACCENT, flyButtons, function() flyInput.l = true end, function() flyInput.l = false end)
-    makeHoldButton(flyMoveFrame, "▶", Vector2.new(1, 0.5), UDim2.new(1, -FLY_PAD, 0.5, 0), FLY_ACCENT, flyButtons, function() flyInput.r = true end, function() flyInput.r = false end)
-
-    local flyUpFrame = makeFlyPanel(70, 120, UDim2.new(1, -86, 0.5, -60), FLY_ACCENT)
-    makeHoldButton(flyUpFrame, "+", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, FLY_PAD), FLY_ACCENT, flyButtons, function() flyInput.u = true end, function() flyInput.u = false end)
-    makeHoldButton(flyUpFrame, "-", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -FLY_PAD), FLY_ACCENT, flyButtons, function() flyInput.d = true end, function() flyInput.d = false end)
-
-    local function flyStop()
-        flyWanted = false
-        flyEnabled = false
-        flyJumpHeld = false
-        if flyConn then
-            pcall(function() flyConn:Disconnect() end)
-            flyConn = nil
+    local function flyStep(dt)
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        local cam = workspace.CurrentCamera
+        if not (root and hum and hum.Health > 0 and cam) then
+            fly.pos = nil
+            return
         end
-        pcall(function() flyMoveFrame.Visible = false end)
-        pcall(function() flyUpFrame.Visible = false end)
-        if flyTouchGui then
-            pcall(function() flyTouchGui.Enabled = false end)
-        end
-        for _, reset in ipairs(flyButtons) do pcall(reset) end
-        flyInput = { f = false, b = false, l = false, r = false, u = false, d = false }
-        local c = player.Character
-        if c then
-            local h = c:FindFirstChildOfClass("Humanoid")
-            local r = c:FindFirstChild("HumanoidRootPart")
-            if h then
-                pcall(function()
-                    h.PlatformStand = false
-                    h:ChangeState(Enum.HumanoidStateType.GettingUp)
-                end)
-            end
-            if r then
-                pcall(function()
-                    r.AssemblyLinearVelocity = Vector3.zero
-                    r.AssemblyAngularVelocity = Vector3.zero
-                end)
-            end
-            for _, p in ipairs(c:GetDescendants()) do
-                if p:IsA("BasePart") then
-                    pcall(function() p.CanCollide = true end)
-                end
-            end
-            if r then
-                pcall(function() r.CanCollide = false end)
-            end
-        end
+        fly.pos = fly.pos or root.Position
+        local look = cam.CFrame.LookVector
+        local flatLook = Vector3.new(look.X, 0, look.Z)
+        if flatLook.Magnitude > 0.01 then fly.flat = flatLook.Unit end
+        local flat = CFrame.lookAt(Vector3.zero, fly.flat)
+        local dir = cam.CFrame:VectorToWorldSpace(flat:VectorToObjectSpace(hum.MoveDirection))
+        local typing = UserInputService:GetFocusedTextBox() ~= nil
+        if fly.up or (not typing and UserInputService:IsKeyDown(Enum.KeyCode.E)) then dir += Vector3.yAxis end
+        if fly.down or (not typing and UserInputService:IsKeyDown(Enum.KeyCode.Q)) then dir -= Vector3.yAxis end
+        if dir.Magnitude > 0 then fly.pos += dir.Unit * flySpeed * dt end
+        root.AssemblyLinearVelocity = Vector3.zero
+        root.AssemblyAngularVelocity = Vector3.zero
+        root.CFrame = CFrame.lookAt(fly.pos, fly.pos + fly.flat)
     end
 
-    -- salto móvil / PC
+    local function flyStop()
+        flyWanted, flyEnabled = false, false
+        if flyConn then flyConn:Disconnect() flyConn = nil end
+        fly.pos, fly.up, fly.down = nil, false, false
+        upBtn.Visible, downBtn.Visible = false, false
+    end
+
+    local function flyStart()
+        if flyEnabled then return end
+        flyWanted, flyEnabled = true, true
+        fly.pos = nil
+        upBtn.Visible = UserInputService.TouchEnabled
+        downBtn.Visible = upBtn.Visible
+        flyConn = RunService.Heartbeat:Connect(flyStep)
+    end
+
+    player.CharacterAdded:Connect(function()
+        fly.pos, fly.up, fly.down = nil, false, false
+    end)
+
     UserInputService.JumpRequest:Connect(function()
-        if flyEnabled then flyJumpHeld = true end
         if underEnabled then underJumpHeld = true end
     end)
     UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.Space then
-            flyJumpHeld = false
             underJumpHeld = false
         end
     end)
 
-    local function flyStart()
-        if flyEnabled then return end
-        flyWanted = true
-        flyEnabled = true
-        if flyTouchGui then
-            pcall(function() flyTouchGui.Enabled = true end)
-        end
-        flyMoveFrame.Visible = false
-        flyUpFrame.Visible = false
-        if flyConn then flyConn:Disconnect() end
-        local vel = Vector3.zero
-        flyConn = RunService.Heartbeat:Connect(function(dt)
-            if not flyEnabled then return end
-            local c = player.Character
-            local r = c and c:FindFirstChild("HumanoidRootPart")
-            local h = c and c:FindFirstChildOfClass("Humanoid")
-            if not r or not h or h.Health <= 0 then
-                flyEnabled = false
-                if flyConn then flyConn:Disconnect() flyConn = nil end
-                return
-            end
-            local cam = workspace.CurrentCamera
-            local move = Vector3.zero
-            local look = cam.CFrame.LookVector
-            local right = cam.CFrame.RightVector
-
-            local stick = h.MoveDirection
-            if stick.Magnitude > 0.05 then
-                local flatLook = Vector3.new(look.X, 0, look.Z)
-                local flatRight = Vector3.new(right.X, 0, right.Z)
-                if flatLook.Magnitude > 0.01 then flatLook = flatLook.Unit end
-                if flatRight.Magnitude > 0.01 then flatRight = flatRight.Unit end
-                local sx = stick:Dot(flatRight)
-                local sz = stick:Dot(flatLook)
-                if math.abs(sx) + math.abs(sz) < 0.05 then
-                    move = move + look * stick.Magnitude
-                else
-                    move = move + look * sz + flatRight * sx
-                end
-            end
-
-            if UserInputService:IsKeyDown(Enum.KeyCode.W) then move += look end
-            if UserInputService:IsKeyDown(Enum.KeyCode.S) then move -= look end
-            if UserInputService:IsKeyDown(Enum.KeyCode.D) then move += Vector3.new(right.X, 0, right.Z) end
-            if UserInputService:IsKeyDown(Enum.KeyCode.A) then move -= Vector3.new(right.X, 0, right.Z) end
-
-            if flyJumpHeld or UserInputService:IsKeyDown(Enum.KeyCode.Space) or flyInput.u then
-                move = move + Vector3.yAxis
-            end
-            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or flyInput.d then
-                move = move - Vector3.yAxis
-            end
-
-            -- velocidad objetivo con tope duro y aceleracion suave:
-            -- movimiento por CFrame: se mueve la posición directamente cada frame
-            -- híbrido: velocidad suave (aceleración/frenado del v28) aplicada por CFrame
-            local speed = math.clamp(flySpeed, 1, FLY_MAX_SPEED)
-            local target = Vector3.zero
-            if move.Magnitude > 0.05 then target = move.Unit * speed end
-            vel = vel:Lerp(target, math.clamp(dt * FLY_ACCEL, 0, 1))
-            if vel.Magnitude < 0.05 and target == Vector3.zero then vel = Vector3.zero end
-            if vel.Magnitude > 0 then
-                r.CFrame = r.CFrame + vel * dt
-            end
-            r.AssemblyLinearVelocity = Vector3.zero
-            r.AssemblyAngularVelocity = Vector3.zero
-            if not h.PlatformStand then h.PlatformStand = true end
-            for _, part in ipairs(c:GetDescendants()) do
-                if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
-            end
-        end)
-    end
-
-    player.CharacterAdded:Connect(function()
-        if not flyWanted then return end
-        task.spawn(function()
-            local char = player.Character
-            for _ = 1, 40 do
-                char = player.Character
-                if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChildOfClass("Humanoid") then
-                    break
-                end
-                task.wait(0.15)
-            end
-            if not flyWanted then return end
-            if flyConn then pcall(function() flyConn:Disconnect() end) flyConn = nil end
-            flyEnabled = false
-            flyStart()
-        end)
-    end)
-
-    -- local underEnabled = false -- declarado antes por speed
-
-    -- SPEED (CFrame, estilo
     local speedEnabled = false
     local speedValue = 26
     local speedVariacion = true
@@ -3626,7 +3452,6 @@ do
         end
     end)
 
-    -- UNDER MAP
     local underDepth = 45
     local underSpeed = 40
     local underFloorY = nil
@@ -3678,7 +3503,7 @@ do
         if not r then return end
         underFloorY = r.Position.Y
         underEnabled = true
-        underFrame.Visible = false -- solo palanca y salto Roblox
+        underFrame.Visible = false 
         underSetCollisions(true)
         if underConn then underConn:Disconnect() end
         underConn = RunService.RenderStepped:Connect(function(dt)
@@ -3689,7 +3514,7 @@ do
             if not root or not h or h.Health <= 0 then underDetener() return end
             if not underFloorY then return end
             local paso = 0
-            -- salto Roblox = subir (menos profundidad)
+        
             if underJumpHeld or underInputUp or UserInputService:IsKeyDown(Enum.KeyCode.Space) then
                 paso = paso - 35 * dt
             end
@@ -3697,7 +3522,7 @@ do
                 paso = paso + 35 * dt
             end
             if paso ~= 0 then underDepth = math.clamp(underDepth + paso, 2, 500) end
-            -- palanca Roblox
+        
             local mover = h.MoveDirection
             local dx, dz = 0, 0
             if mover.Magnitude > 0.1 then
@@ -3714,22 +3539,23 @@ do
         end)
     end
 
-    -- UI Movimiento
-    Movimiento:Section({ Title = "fly v2", Icon = "rocket" })
-    Movimiento:Toggle({
-        Title = "fly v2",
+    Movimiento:Section({ Title = "fly ", Icon = "rocket" })
+    local flyToggle = Movimiento:Toggle({
+        Title = "fly",
         Default = false,
         Callback = function(v)
-            if v then
-                flyWanted = true
-                flyStart()
-            else
-                flyWanted = false
-                flyStop()
-            end
+            if v then flyStart() else flyStop() end
         end
     })
-
+    Movimiento:Slider({
+        Title = "velocidad fly",
+        Value = { Min = 50, Max = 300, Default = 100 },
+        Callback = function(v) flySpeed = v end
+    })
+    UserInputService.InputBegan:Connect(function(input, processed)
+        if processed or input.KeyCode ~= Enum.KeyCode.F then return end
+        if flyToggle and flyToggle.Set then flyToggle:Set(not flyWanted) end
+    end)
 
 
     Movimiento:Section({ Title = "speed", Icon = "gauge" })
@@ -3916,7 +3742,7 @@ task.spawn(function()
                         local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head") or char.PrimaryPart
                         if not root then cleanESP(p) continue end
                         local isInvis = detectInvisibleEsp and isCharacterInvisible(char)
-                        -- si detectar invisible está on, mostrar aunque esté invisible
+                    
                         local dist = myPos and (root.Position - myPos).Magnitude or 0
                         if dist <= MAX_ESP_DISTANCE then
                             if activeESPs[p] and activeESPs[p].Char ~= char then cleanESP(p) end
@@ -3949,7 +3775,7 @@ task.spawn(function()
                             espObj.Highlight.OutlineTransparency = 0
                             espObj.Highlight.FillTransparency = 0.45
                             espObj.Highlight.Adornee = char
-                            -- cartel encima: "invisible detectado"
+                        
                             local attachPart = char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart") or root
                             if invisNow and attachPart then
                                 local bb = espObj.InvisTag
@@ -4015,7 +3841,6 @@ RunService.RenderStepped:Connect(function()
 end)
 Players.PlayerRemoving:Connect(function(p) cleanESP(p) end)
 
--- ===== ANIMACIONES (estilo, compatible WindUI) =====
 do
     local Players = game:GetService("Players")
     local player = Players.LocalPlayer
@@ -4136,7 +3961,6 @@ do
         end
     end)
 
-    -- Vigilante: si el juego o una compra cambian las animaciones, vuelve a poner las del script
     local function animsDesincronizadas()
         if not animacionActualActiva then return false end
         local char = player.Character
@@ -4209,7 +4033,6 @@ do
         end
     })
 
-    -- Mezclador estilo
     Animaciones:Section({ Title = "mezclador de animaciones", Icon = "layers" })
     local mixParts = { Idle = "Ninguno", Walk = "Ninguno", Run = "Ninguno", Jump = "Ninguno", Fall = "Ninguno", Climb = "Ninguno" }
     Animaciones:Dropdown({ Title = "reposo", Values = animList, Value = "Ninguno", Callback = function(v) mixParts.Idle = v end })
@@ -4329,9 +4152,6 @@ Animaciones:Button({
     end
 })
 
-
-
--- ===== VESTIMENTA / HEADLESS / KORBLOX =====
 do
     local Players = game:GetService("Players")
     local LP = Players.LocalPlayer
@@ -4560,7 +4380,7 @@ do
         ["botón de kill all pistola"] = true,
         ["botón de kill all cuchillo"] = true,
         ["hitbox [visible]"] = true,
-        ["fly v2"] = true,
+        ["fly"] = true,
         ["flyaura"] = true,
         ["flyaura (sólo mobile)"] = true,
         ["ocultar hitbox"] = true,
@@ -4741,7 +4561,7 @@ do
             local okJ, data = pcall(function() return HttpService:JSONDecode(raw) end)
             if not okJ or type(data) ~= "table" then notify("Archivo inválido.") return end
             local toggles = data.Toggles or data
-            -- reintentos por si el registro aún no tiene todos los toggles
+        
             task.spawn(function()
                 local applied = 0
                 for _ = 1, 15 do
@@ -4825,9 +4645,9 @@ Creditos:Button({
 Visuales:Space()
 Visuales:Divider()
 Visuales:Space()
--- ===== EFECTOS DE MUERTE (sistema de Duelos: freeze / frostbite / spirit overload) =====
+
 do
-    -- adaptadores para usar el bloque de Duelos dentro de CKO HUB
+
     local Players = game:GetService("Players")
     local player = Players.LocalPlayer
     local Tabs = { Efectos = Visuales }
@@ -4844,7 +4664,6 @@ do
         OnDestroy = function() end,
     }
 
--- ===== Efectos de muerte =====
 do
 	local TweenService = game:GetService("TweenService")
 	local Debris = game:GetService("Debris")
@@ -4984,7 +4803,6 @@ do
 		return result
 	end
 
-	-- color y material del cuerpo salen del template del URL (para cualquier efecto)
 	local function bodyLookFor(name)
 		local tpl = getTemplate(name)
 		local root = nil
@@ -5107,7 +4925,7 @@ do
 				end
 			end
 		end
-		-- centro del efecto (promedio de sus partes) para alinearlo con el centro del personaje
+		
 		local esJelly = string.find(string.lower(tostring(selected)), "jelly", 1, true) ~= nil
 		local centroRel = Vector3.zero
 		if esJelly and #parts > 0 then
@@ -5272,7 +5090,6 @@ do
 
 	local killConn, killPending, killRequest = nil, false, 0
 
-	-- el color y material del cuerpo salen del template del efecto (cargado desde el URL)
 	local function tintVictim(victim, name)
 		local ch = victim.Character
 		if not ch then return end
@@ -5384,7 +5201,6 @@ do
 		Callback = selectEffect,
 	})
 
-	-- los efectos se bajan una sola vez y quedan en la carpeta "lxry Vertix"; solo se cargan al activar el interruptor
 	startLoad = function()
 	if loadStarted then return end
 	loadStarted = true
@@ -5599,7 +5415,6 @@ local function processText(v, myName, myDisp)
     if not txt or txt == "" then return end
     if txt == spoofNameText then return end
 
-    -- ya spoofeado y el juego no volvió a poner el nombre real
     if v:GetAttribute("CKOHUB_SpoofLock") == true then
         local stillHasReal = (myName ~= "" and string.find(txt, myName, 1, true))
             or (myDisp ~= "" and myDisp ~= myName and string.find(txt, myDisp, 1, true))
@@ -5612,14 +5427,12 @@ local function processText(v, myName, myDisp)
         or (myDisp ~= "" and #myDisp >= 2 and myDisp ~= myName and string.find(txt, myDisp, 1, true))
     if not hasName then return end
 
-    -- evitar bucle: si el nombre real es subcadena del spoof (ej. "HUB" dentro de "CKOHUB")
     local newText = txt
     if myName ~= "" and #myName >= 2 and not string.find(spoofNameText, myName, 1, true) then
         newText = safeReplace(newText, myName, spoofNameText)
     elseif myName ~= "" and #myName >= 2 and string.find(txt, myName, 1, true) and not string.find(spoofNameText, myName, 1, true) then
         newText = safeReplace(newText, myName, spoofNameText)
     elseif myName ~= "" and #myName >= 2 then
-        -- nombre es subcadena del spoof: solo reemplazar si el texto NO es ya el spoof expandido
         if txt ~= spoofNameText and not string.find(txt, spoofNameText, 1, true) then
             newText = safeReplace(newText, myName, spoofNameText)
         else
@@ -5639,11 +5452,9 @@ local function processText(v, myName, myDisp)
         end
     end
 
-    -- seguridad: si creció de más, forzar solo el spoof
     if #newText > math.max(#spoofNameText * 2, #txt + 5) then
         newText = spoofNameText
     end
-    -- si quedó algo tipo CKOHUBHUBHUB...
     if string.find(newText, spoofNameText .. string.sub(spoofNameText, -3), 1, true)
         or (#newText > #spoofNameText and string.gsub(newText, spoofNameText, "") == string.rep("HUB", 5)) then
         newText = spoofNameText
@@ -5651,7 +5462,7 @@ local function processText(v, myName, myDisp)
     if #newText > #spoofNameText and string.sub(newText, 1, #spoofNameText) == spoofNameText then
         local rest = string.sub(newText, #spoofNameText + 1)
         if rest ~= "" and not (myName ~= "" and string.find(rest, myName, 1, true)) then
-            -- resto sin nombre real = basura de bucle
+        
             if #rest >= 2 then
                 newText = spoofNameText
             end
@@ -5692,7 +5503,6 @@ Settings:Toggle({
                 end
             end)
         else
-            -- al apagar, quitar locks
             pcall(function()
                 for _, gui in ipairs(game:GetDescendants()) do
                     if gui:GetAttribute("CKOHUB_SpoofLock") then
@@ -5711,7 +5521,7 @@ Settings:Input({
     Callback = function(text)
         if text ~= "" then
             spoofNameText = text
-            -- reset locks para aplicar el nuevo nombre
+            
             pcall(function()
                 for _, gui in ipairs(game:GetDescendants()) do
                     if gui:GetAttribute("CKOHUB_SpoofLock") then
@@ -5867,10 +5677,6 @@ AutoKills:Slider({
     end
 })
 
-
--- ============================================================
--- ESTRUCTURAS (adaptado de
--- ============================================================
 do
     local UserInputService = game:GetService("UserInputService")
     local structAutoEnabled = false
@@ -5985,7 +5791,6 @@ do
         removeStructure(part)
     end
 
-    -- Martillo delete
     local martilloPendiente = nil
     local martilloHighlight = nil
     local martilloUltimoAviso = 0
@@ -6131,14 +5936,12 @@ do
         end
     end
 
-    -- "Destruir tocando" SOLO funciona si el toggle está ON (structManualEnabled).
-    -- El martillo solo funciona si tienes el tool "delete" equipado.
     UserInputService.InputBegan:Connect(function(input, gameProcessed)
         if gameProcessed then return end
         if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
             tapInicio = input.Position
             tapInicioTime = os.clock()
-            -- no destruimos aquí; esperamos el toque corto en InputEnded
+        
         end
     end)
 
@@ -6151,17 +5954,16 @@ do
         local movido = (input.Position - tapInicio).Magnitude
         local pos = tapInicio
         tapInicio = nil
-        -- ignorar arrastres / holds largos
+   
         if duracion > 0.4 or movido > 18 then return end
 
-        -- 1) Martillo: solo si el tool "delete" está equipado
+      
         local char = LP.Character
         if char and char:FindFirstChild("delete") then
             martilloTocar(pos.X, pos.Y)
             return
         end
 
-        -- 2) Destruir tocando: SOLO si el usuario activó el toggle
         if structManualEnabled then
             destruirBajoElDedo(pos.X, pos.Y)
         end
@@ -6171,7 +5973,7 @@ do
         martilloLimpiarMarca()
         if martilloSiempre then
             task.spawn(function()
-                -- esperar a que cargue mochila / personaje en la nueva ronda
+              
                 for _ = 1, 30 do
                     if not martilloSiempre then return end
                     if darMartillo(false) then return end
@@ -6181,7 +5983,6 @@ do
         end
     end)
 
-    -- si el juego limpia la mochila a mitad de ronda, se vuelve a dar solo
     task.spawn(function()
         while task.wait(1.2) do
             if martilloSiempre and not tieneMartillo() then
@@ -6198,7 +5999,6 @@ do
         end
     end)
 
-    -- UI Estructuras
     Estructuras:Section({ Title = "Martillo delete", Icon = "hammer" })
     Estructuras:Button({
         Title = "Dar martillo delete",
@@ -6288,9 +6088,6 @@ do
     })
 end
 
--- ============================================================
--- MÚSICA (sistema de, lista vacía — tú pondrás los IDs)
--- ============================================================
 do
     local SoundService = game:GetService("SoundService")
     local MusicPlayer = Instance.new("Sound")
@@ -6353,7 +6150,7 @@ do
 
     local NowPlayingParagraph = nil
     local SongDropdown = nil
-    local autoPlayNext = false -- solo avanza solo si ya estaba sonando
+    local autoPlayNext = false 
 
     local function UpdateNowPlaying(extra)
         local song = SongList[CurrentIndex]
@@ -6383,7 +6180,6 @@ do
         end)
     end
 
-    -- Solo prepara la canción (NO reproduce sola)
     local function SelectSong(index, shouldPlay)
         if #SongList == 0 then
             notifyMusic("No hay canciones.")
@@ -6412,7 +6208,6 @@ do
                 autoPlayNext = true
                 UpdateNowPlaying(nil)
             else
-                -- dejar lista, sin sonar
                 pcall(function() MusicPlayer:Stop() end)
                 UpdateNowPlaying(nil)
             end
@@ -6486,7 +6281,6 @@ do
         end
     end)
 
-    -- actualizar tiempo mientras suena
     task.spawn(function()
         while true do
             task.wait(0.4)
@@ -6562,7 +6356,7 @@ do
         Callback = function(selected)
             for i, song in ipairs(SongList) do
                 if OptionLabel(song) == selected then
-                    SelectSong(i, false) -- solo selecciona, no reproduce
+                    SelectSong(i, false) 
                     break
                 end
             end
@@ -6611,8 +6405,6 @@ do
     })
 end
 
--- ===== BOTONES FLOTANTES CON LOGO: auto farm, auto shoot agresivo, auto shoot, silent aim, kill all pistola =====
--- Cada boton enciende/apaga el mismo toggle del menu (borde rojo = apagado, verde = encendido).
 do
     local D = {
         Reg = _G.CKOHUB_ToggleReg,
@@ -6739,8 +6531,6 @@ do
     end
 end
 
-
--- ===== MACRO (pistola) - ONYX (sin zona muerta en pantalla) =====
 do
     local UserInputService = game:GetService("UserInputService")
     local macroActivo = false
@@ -6856,7 +6646,6 @@ end
 
 if CKOHUB.FinishInitialization then CKOHUB:FinishInitialization() end
 
--- Tecla G: abre / cierra el hub
 do
     local UIS_G = game:GetService("UserInputService")
     local hubAbierto = true
