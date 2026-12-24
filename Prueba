@@ -1343,9 +1343,10 @@ function ConnectionManager:Cleanup()
 end
 
 local KILLALL_MOVE_SPEED               = 39.9
+local KILLALL_TRAVEL_RESET             = 60   -- studs: si tu posición real se aleja más que esto de la que llevas (respawn, teletransporte), se vuelve a leer la real (sin calibrar)
 local KILLALL_APPROACH_DISTANCE        = 2.5
-local KILLALL_APPROACH_TOLERANCE       = 0.8
-local KILLALL_SWING_INTERVAL           = 0.12
+local KILLALL_APPROACH_TOLERANCE       = 0.35
+local KILLALL_SWING_INTERVAL           = 0.03
 local KILLALL_SAFE_GROUND_THRESHOLD    = 3
 local KILLALL_STICK_MAX_TIME           = 2.5
 local KILLALL_STICK_MAX_DISTANCE       = 20
@@ -1356,8 +1357,8 @@ local KILLALL_PITCH_DEGREES            = 90
 local KILLALL_HEIGHT_OFFSET            = 1.9
 local KILLALL_HIDE_DEPTH               = 4
 local KILLALL_HIDE_DURATION            = 0.5
-local KILLALL_KNIFE_RANGE_Y            = 6
-local KILLALL_PREDICTION_TIME          = 0.12
+local KILLALL_KNIFE_RANGE_Y            = 4.5
+local KILLALL_PREDICTION_TIME          = 0.08
 
 local KILLALL_JITTER_AMPLITUDE         = 0.8
 local KILLALL_JITTER_SWITCH_MIN        = 0.05
@@ -1554,6 +1555,7 @@ function KillAll:IsInMatch()
 end
 
 function KillAll:ResetState()
+    self.travelPos = nil
     self.sticking = false
     self.stickingStartTime = 0
     self.lastEnemyHealth = nil
@@ -1669,8 +1671,12 @@ function KillAll:SwingKnife(dt)
         end
     end)
     if handle and firetouchinterest then
+        local miRaiz = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         for _, pl in ipairs(Players:GetPlayers()) do
             if pl == player then continue end
+            -- a este ritmo, tocar a todos es pesado: solo los que están dentro del alcance de pegarse
+            local raizEnemigo = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+            if miRaiz and raizEnemigo and (raizEnemigo.Position - miRaiz.Position).Magnitude > KILLALL_STICK_MAX_DISTANCE then continue end
             local okE = true
             if type(esEnemigoValido) == "function" then
                 local ok, r = pcall(esEnemigoValido, pl)
@@ -1732,6 +1738,7 @@ function KillAll:ForceUnderground(myRoot, targetRoot)
     if not floorY then return end
     local targetY = floorY - KILLALL_UNDERGROUND_DEPTH
     if myRoot.Position.Y > targetY + KILLALL_UNDERGROUND_TOLERANCE then
+        self.travelPos = nil
         pcall(function()
             myRoot.CFrame = CFrame.new(myRoot.Position.X, targetY, myRoot.Position.Z)
             myRoot.AssemblyLinearVelocity  = Vector3.zero
@@ -1742,7 +1749,14 @@ end
 
 function KillAll:ApproachTarget(myRoot, targetRoot, dt)
     dt = dt or 0
+    -- igual que el fly: se avanza desde la posición propia del frame anterior, no desde la que
+    -- tenga el personaje ahora; así un tirón del servidor no te devuelve ni te hace perder avance
     local myPos = myRoot.Position
+    if self.travelPos and (self.travelPos - myPos).Magnitude <= KILLALL_TRAVEL_RESET then
+        myPos = self.travelPos
+    else
+        self.travelPos = nil
+    end
     local targetPos = targetRoot.Position
 
     local deltaXZ = Vector3.new(targetPos.X - myPos.X, 0, targetPos.Z - myPos.Z)
@@ -1772,6 +1786,7 @@ function KillAll:ApproachTarget(myRoot, targetRoot, dt)
                 self.jitterCurrent = 0
             end
         end
+        self.travelPos = nil
         return
     end
 
@@ -1808,6 +1823,7 @@ function KillAll:ApproachTarget(myRoot, targetRoot, dt)
     local lookTarget = Vector3.new(targetPos.X, newPos.Y, targetPos.Z)
     local newCFrame = CFrame.lookAt(newPos, lookTarget)
 
+    self.travelPos = newPos
     pcall(function()
         myRoot.CFrame = newCFrame
         myRoot.AssemblyLinearVelocity = Vector3.zero
@@ -2344,7 +2360,7 @@ do
     end
 
     Botones:Toggle({
-        Title = "botÃ³n de kill all",
+        Title = "botón de kill all",
         Icon = "skull",
         Default = false,
         Callback = function(state)
@@ -2516,10 +2532,10 @@ end
 local avatarThumb = "rbxthumb://type=AvatarHeadShot&id="..LP.UserId.."&w=420&h=420"
 local gameThumb = "rbxthumb://type=GameIcon&id="..game.GameId.."&w=512&h=512"
 Home:Section({ Title = "PERFIL", Icon = "user", Opened = true })
-Home:Paragraph({ Title = "Usuario: "..LP.DisplayName, Desc = "Usuario: @"..LP.Name.."\nID: "..LP.UserId.."\nEdad de la cuenta: "..LP.AccountAge.." dÃ­as", Image = avatarThumb, ImageSize = 60 })
+Home:Paragraph({ Title = "Usuario: "..LP.DisplayName, Desc = "Usuario: @"..LP.Name.."\nID: "..LP.UserId.."\nEdad de la cuenta: "..LP.AccountAge.." días", Image = avatarThumb, ImageSize = 60 })
 Home:Section({ Title = "Sistema", Icon = "monitor", Opened = true })
 Home:Paragraph({ Title = "EXECUTOR", Desc = "Ejecutor actual: "..getExecutor() })
-Home:Section({ Title = "InformaciÃ³n del Servidor", Icon = "server", Opened = true })
+Home:Section({ Title = "Información del Servidor", Icon = "server", Opened = true })
 Home:Paragraph({ Title = "Juego Actual", Desc = getGameName().."\nPlace ID: "..game.PlaceId, Image = gameThumb, ImageSize = 60 })
 Aimbot:Section({ Title = "auto shoot", Icon = "target" })
 Aimbot:Toggle({ Title = "auto shoot", Value = false, Callback = function(v) autoShootEnabled = v if not v and not autoShootAgresivoEnabled then getgenv().RoxhubTargetPart = nil end end })
@@ -2669,15 +2685,15 @@ Aimbot:Toggle({ Title = "silent aim", Value = false, Callback = function(v) sile
 Aimbot:Dropdown({ Title = "silent target", Values = {"Cabeza","Torso","Cuerpo Completo"}, Value = "Cabeza", Callback = function(v) silentAimTargetPart = v end })
 Aimbot:Toggle({ Title = "silent aim [fov]", Value = false, Callback = function(v) silentAimFovEnabled = v if not v and not silentAimManualEnabled and not autoShootEnabled and not autoShootAgresivoEnabled then getgenv().RoxhubTargetPart = nil end end })
 Aimbot:Toggle({ Title = "mostrar fov", Value = false, Callback = function(v) fovVisiblePreference = v end })
-Aimbot:Slider({ Title = "tamaÃ±o del fov", Value = { Min = 10, Max = 800, Default = 120 }, Callback = function(v) fovRadius = v end })
+Aimbot:Slider({ Title = "tamaño del fov", Value = { Min = 10, Max = 800, Default = 120 }, Callback = function(v) fovRadius = v end })
 Movimiento:Section({ Title = "movimiento", Icon = "zap", Opened = true })
 
 do
     local RunService = game:GetService("RunService")
     local Players = game:GetService("Players")
     local lp = Players.LocalPlayer
-    local DISTANCIA = 50
-    local TRANSPARENCIA = 0.55
+    local DISTANCIA = 60
+    local TRANSPARENCIA = 0.5
     _G.InvisActive = false
     _G.CKOHUB_GhostBtnEnabled = false
 
@@ -2685,13 +2701,13 @@ do
         if not char then return end
         for _, v in pairs(char:GetDescendants()) do
             if v:IsA("BasePart") then
-                if v.Name ~= "HumanoidRootPart" then
-                    v.Transparency = invisible and TRANSPARENCIA or 0
-                else
-                    v.Transparency = 1
+                if invisible and v.Transparency == 0 then
+                    v:SetAttribute("CKOOrigTrans", 0)
+                    v.Transparency = TRANSPARENCIA
+                elseif not invisible and v:GetAttribute("CKOOrigTrans") ~= nil then
+                    v.Transparency = v:GetAttribute("CKOOrigTrans")
+                    v:SetAttribute("CKOOrigTrans", nil)
                 end
-            elseif v:IsA("Decal") or v:IsA("Texture") then
-                v.Transparency = invisible and TRANSPARENCIA or 0
             end
         end
     end
@@ -2705,12 +2721,6 @@ do
 
     local function startInvis()
         _G.InvisActive = true
-    
-        pcall(function()
-            local char = lp.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if hum then hum:UnequipTools() end
-        end)
         RoxHub_SetInvisible(lp.Character, true)
         if _G.InvisCon then _G.InvisCon:Disconnect() end
         _G.InvisCon = RunService.Heartbeat:Connect(function()
@@ -2720,13 +2730,14 @@ do
             local Root = Char:FindFirstChild("HumanoidRootPart")
             local Hum = Char:FindFirstChildOfClass("Humanoid")
             if not Root or not Hum or Hum.Health <= 0 then return end
+            if Root.Position.Y > 200 then return end
             local oldCF = Root.CFrame
             local oldCamOffset = Hum.CameraOffset
             local invisCF = oldCF * CFrame.new(0, -DISTANCIA, 0)
             Root.CFrame = invisCF
             Hum.CameraOffset = invisCF:ToObjectSpace(CFrame.new(oldCF.Position)).Position
             RunService.RenderStepped:Wait()
-            if Root.Parent and Hum.Health > 0 then
+            if Root.Parent and Hum.Parent then
                 Root.CFrame = oldCF
                 Hum.CameraOffset = oldCamOffset
             end
@@ -2741,6 +2752,13 @@ do
             startInvis()
         end
     end
+
+    lp.CharacterAdded:Connect(function()
+        if _G.InvisActive then
+            task.wait(0.5)
+            RoxHub_SetInvisible(lp.Character, true)
+        end
+    end)
 
     local function destroyGhostBtn()
         local pg = _ST.container()
@@ -2826,7 +2844,7 @@ do
     })
 
     Botones:Toggle({
-        Title = "botÃ³n de invisible",
+        Title = "botón de invisible",
         Icon = "circle",
         Default = false,
         Callback = function(state)
@@ -2914,12 +2932,12 @@ local function flyauraSetup(state)
             return b
         end
 
-        local up = crearAzul(UDim2.fromOffset(49,8), "â†‘", 30, 30, "CKOHUB")      
-        local left = crearAzul(UDim2.fromOffset(10,42), "â†", 30, 30, "CKOHUB")   
-        local right = crearAzul(UDim2.fromOffset(88,42), "â†’", 30, 30, "CKOHUB")  
-        local down = crearAzul(UDim2.fromOffset(49,76), "â†“", 30, 30, "CKOHUB")    
-        local upV = crearAzul(UDim2.fromOffset(10,110), "â–²", 30, 30, "CKOHUB")   
-        local downV = crearAzul(UDim2.fromOffset(88,110), "â–¼", 30, 30, "CKOHUB") 
+        local up = crearAzul(UDim2.fromOffset(49,8), "↑", 30, 30, "CKOHUB")      
+        local left = crearAzul(UDim2.fromOffset(10,42), "←", 30, 30, "CKOHUB")   
+        local right = crearAzul(UDim2.fromOffset(88,42), "→", 30, 30, "CKOHUB")  
+        local down = crearAzul(UDim2.fromOffset(49,76), "↓", 30, 30, "CKOHUB")    
+        local upV = crearAzul(UDim2.fromOffset(10,110), "▲", 30, 30, "CKOHUB")   
+        local downV = crearAzul(UDim2.fromOffset(88,110), "▼", 30, 30, "CKOHUB") 
         local bajar = crearAzul(UDim2.fromOffset(6,148), "-", 54, 28, "CKOHUB")
         local subir = crearAzul(UDim2.fromOffset(68,148), "+", 54, 28, "CKOHUB")
         bajar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -3045,7 +3063,7 @@ local function flyauraSetup(state)
 end
 
 Movimiento:Toggle({
-    Title = "flyaura (sÃ³lo mobile)",
+    Title = "flyaura (sólo mobile)",
     Default = false,
     Callback = function(state)
         local Players = game:GetService("Players")
@@ -3123,12 +3141,12 @@ Movimiento:Toggle({
             return b
         end
 
-        local up = crearAzul(UDim2.fromOffset(49,8), "â†‘", 30, 30, "CKOHUB")      -- adelante
-        local left = crearAzul(UDim2.fromOffset(10,42), "â†", 30, 30, "CKOHUB")   -- izquierda
-        local right = crearAzul(UDim2.fromOffset(88,42), "â†’", 30, 30, "CKOHUB")  -- derecha
-        local down = crearAzul(UDim2.fromOffset(49,76), "â†“", 30, 30, "CKOHUB")    -- atrÃ¡s
-        local upV = crearAzul(UDim2.fromOffset(10,110), "â–²", 30, 30, "CKOHUB")   -- subir
-        local downV = crearAzul(UDim2.fromOffset(88,110), "â–¼", 30, 30, "CKOHUB") -- bajar
+        local up = crearAzul(UDim2.fromOffset(49,8), "↑", 30, 30, "CKOHUB")      -- adelante
+        local left = crearAzul(UDim2.fromOffset(10,42), "←", 30, 30, "CKOHUB")   -- izquierda
+        local right = crearAzul(UDim2.fromOffset(88,42), "→", 30, 30, "CKOHUB")  -- derecha
+        local down = crearAzul(UDim2.fromOffset(49,76), "↓", 30, 30, "CKOHUB")    -- atrás
+        local upV = crearAzul(UDim2.fromOffset(10,110), "▲", 30, 30, "CKOHUB")   -- subir
+        local downV = crearAzul(UDim2.fromOffset(88,110), "▼", 30, 30, "CKOHUB") -- bajar
         local bajar = crearAzul(UDim2.fromOffset(6,148), "-", 54, 28, "CKOHUB")
         local subir = crearAzul(UDim2.fromOffset(68,148), "+", 54, 28, "CKOHUB")
         bajar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -3334,8 +3352,8 @@ do
         end)
         return b
     end
-    local upBtn = holdButton("â–²", -80, "up")
-    local downBtn = holdButton("â–¼", -26, "down")
+    local upBtn = holdButton("▲", -80, "up")
+    local downBtn = holdButton("▼", -26, "down")
 
     local function flyStep(dt)
         local char = player.Character
@@ -3394,8 +3412,7 @@ do
     local speedValue = 26
     local speedVariacion = true
     local speedVarActual, speedVarTimer = 0, 0
-    local speedPos = nil              -- posiciÃ³n que llevamos nosotros, como fly.pos
-    local SPEED_RESYNC = 3            -- studs: si el servidor te mueve mÃ¡s que esto, adoptamos su posiciÃ³n (sin calibrar)
+    local SPEED_MAX_SERVIDOR = 48     -- tope que usa Vertix Hub en este juego (SPEED = math.min(v, 48))
     local speedOriginalWalk = setmetatable({}, { __mode = "k" })
 
     local function speedRestaurar(char)
@@ -3428,17 +3445,12 @@ do
             objetivo = math.max(16, speedValue + speedVarActual)
         end
         local dir = hum.MoveDirection
-        local plano = Vector3.new(dir.X, 0, dir.Z)
-        if plano.Magnitude > 0.1 then
-            local real = hrp.Position
-            -- si el servidor te tirÃ³ hacia atrÃ¡s, adoptar esa posiciÃ³n en vez de pelear contra ella
-            if not speedPos or (real - speedPos).Magnitude > SPEED_RESYNC then speedPos = real end
-            speedPos = Vector3.new(speedPos.X, real.Y, speedPos.Z) + plano.Unit * objetivo * dt
-            local vel = hrp.AssemblyLinearVelocity
-            hrp.AssemblyLinearVelocity = Vector3.new(0, vel.Y, 0)
-            hrp.CFrame = CFrame.new(speedPos) * hrp.CFrame.Rotation
-        else
-            speedPos = nil
+        objetivo = math.min(objetivo, SPEED_MAX_SERVIDOR)
+        if dir.Magnitude > 0.1 then
+            local extra = math.max(0, objetivo - hum.WalkSpeed)
+            if extra > 0 then
+                hrp.CFrame = hrp.CFrame + Vector3.new(dir.X, 0, dir.Z).Unit * extra * dt
+            end
         end
     end)
 
@@ -3555,6 +3567,11 @@ do
         Callback = function(v)
             speedEnabled = v
             if not v then speedRestaurar() end
+            -- Vertix avisa al servidor con este remoto al activar/desactivar speed
+            pcall(function()
+                local remoto = game:GetService("ReplicatedStorage"):FindFirstChild("MovementState")
+                if remoto then remoto:FireServer("Speed", v) end
+            end)
         end
     })
     Movimiento:Slider({
@@ -3614,7 +3631,7 @@ do
                         noclipConnection:Disconnect()
                         noclipConnection = nil
                     end
-                    -- si fly sigue activo, dejar sin colisiÃ³n; si no, restaurar
+                    -- si fly sigue activo, dejar sin colisión; si no, restaurar
                     local c = player.Character
                     if c and not flyEnabled and not flyWanted then
                         for _, part in pairs(c:GetDescendants()) do
@@ -3767,14 +3784,14 @@ Visuales:Section({ Title = "visuales", Icon = "eye", Opened = true })
 Visuales:Toggle({ Title = "ESP HIGHILGHT", Value = false, Callback = function(s) espEnabled = s detectInvisibleEsp = s if not s then for _, p in pairs(Players:GetPlayers()) do local h = espFolder:FindFirstChild(p.Name .. "CKOHUB") if h then h:Destroy() end if activeESPs[p] then if activeESPs[p].InvisTag then pcall(function() activeESPs[p].InvisTag:Destroy() end) end end activeESPs[p] = nil end end end })
 Visuales:Colorpicker({ Title = "COLOR DEL ESP", Default = Color3.fromRGB(0, 0, 0), Callback = function(c) espColor = c for _, v in pairs(activeESPs) do if v.Highlight then v.Highlight.FillColor = c v.Highlight.OutlineColor = Color3.new(math.min(1, c.R * 1.35 + 0.15), math.min(1, c.G * 1.35 + 0.15), math.min(1, c.B * 1.35 + 0.15)) v.Highlight.OutlineTransparency = 0 end end end })
 
--- ===== ESP EXTRA: nombre, lÃ­neas y caja (se dibujan con la misma ScreenGui del ESP existente) =====
+-- ===== ESP EXTRA: nombre, líneas y caja (se dibujan con la misma ScreenGui del ESP existente) =====
 do
     local nombreActivo, lineaActiva, cajaActiva = false, false, false
     local colorNombre = Color3.fromRGB(255, 255, 255)
     local colorLinea = Color3.fromRGB(255, 70, 70)
     local colorCaja = Color3.fromRGB(255, 70, 70)
     local GROSOR_LINEA = 1.5
-    local ALTO_ARRIBA, ALTO_ABAJO, PROPORCION_CAJA = 2.9, 3.1, 0.6 -- studs sobre/bajo la raÃ­z y ancho/alto de la caja (sin calibrar)
+    local ALTO_ARRIBA, ALTO_ABAJO, PROPORCION_CAJA = 2.9, 3.1, 0.6 -- studs sobre/bajo la raíz y ancho/alto de la caja (sin calibrar)
     local objetos = {}   -- [jugador] = { box, stroke, nombre, linea }
     local objetivos = {} -- [jugador] = { char, root }, se recalcula 5 veces por segundo
     local conexion, ultimoChequeo, enPartida = nil, 0, false
@@ -3831,7 +3848,7 @@ do
         table.clear(objetivos)
     end
 
-    -- lento (5 veces/seg): quiÃ©n se dibuja
+    -- lento (5 veces/seg): quién se dibuja
     local function actualizarObjetivos()
         table.clear(objetivos)
         local ok, partida = pcall(IsInMatchStrict)
@@ -3856,7 +3873,7 @@ do
         end
     end
 
-    -- rÃ¡pido (cada frame): proyecciÃ³n a pantalla
+    -- rápido (cada frame): proyección a pantalla
     local function dibujar()
         local ahora = os.clock()
         if ahora - ultimoChequeo >= 0.2 then
@@ -3874,7 +3891,7 @@ do
             else
                 local centro = cam:WorldToViewportPoint(rootPos)
                 if centro.Z <= 0 then
-                    ocultar(o) -- detrÃ¡s de la cÃ¡mara
+                    ocultar(o) -- detrás de la cámara
                 else
                     local arriba = cam:WorldToViewportPoint(rootPos + Vector3.new(0, ALTO_ARRIBA, 0))
                     local abajo = cam:WorldToViewportPoint(rootPos - Vector3.new(0, ALTO_ABAJO, 0))
@@ -4610,13 +4627,13 @@ do
     local EXCLUDE = {
         ["kill all pistola"] = true,
         ["kill all cuchillo"] = true,
-        ["botÃ³n de kill all"] = true,
-        ["botÃ³n de kill all pistola"] = true,
-        ["botÃ³n de kill all cuchillo"] = true,
+        ["botón de kill all"] = true,
+        ["botón de kill all pistola"] = true,
+        ["botón de kill all cuchillo"] = true,
         ["hitbox [visible]"] = true,
         ["fly"] = true,
         ["flyaura"] = true,
-        ["flyaura (sÃ³lo mobile)"] = true,
+        ["flyaura (sólo mobile)"] = true,
         ["ocultar hitbox"] = true,
         ["speed"] = true,
         ["speed variacion"] = true,
@@ -4626,11 +4643,11 @@ do
         ["kill all"] = true,
         ["god mode"] = true,
         ["spin"] = true,
-        ["botÃ³n de auto farm"] = true,
-        ["botÃ³n de auto shoot agresivo"] = true,
-        ["botÃ³n de auto shoot"] = true,
-        ["botÃ³n de silent aim"] = true,
-        ["botÃ³n de kill all pistola"] = true,
+        ["botón de auto farm"] = true,
+        ["botón de auto shoot agresivo"] = true,
+        ["botón de auto shoot"] = true,
+        ["botón de silent aim"] = true,
+        ["botón de kill all pistola"] = true,
     }
 
     local function notify(msg)
@@ -4704,12 +4721,12 @@ do
 
     Guardado:Section({ Title = "Gestor de configs", Icon = "save" })
     Guardado:Paragraph({
-        Title = "CÃ³mo usar",
-        Desc = "1) Activa las funciones que quieras\n2) Escribe un nombre y pulsa Guardar\n3) MÃ¡s tarde elige la config y pulsa Cargar"
+        Title = "Cómo usar",
+        Desc = "1) Activa las funciones que quieras\n2) Escribe un nombre y pulsa Guardar\n3) Más tarde elige la config y pulsa Cargar"
     })
 
     configDropdown = Guardado:Dropdown({
-        Title = "Seleccionar configuraciÃ³n",
+        Title = "Seleccionar configuración",
         Values = available,
         Value = selectedConfig,
         Callback = function(v) selectedConfig = v end
@@ -4743,7 +4760,7 @@ do
     })
 
     Guardado:Button({
-        Title = "Guardar configuraciÃ³n",
+        Title = "Guardar configuración",
         Callback = function()
             if type(writefile) ~= "function" then
                 notify("Tu ejecutor no soporta guardar archivos.")
@@ -4773,14 +4790,14 @@ do
     })
 
     Guardado:Button({
-        Title = "Cargar configuraciÃ³n",
+        Title = "Cargar configuración",
         Callback = function()
             if type(readfile) ~= "function" then
                 notify("Tu ejecutor no soporta leer archivos.")
                 return
             end
             if not selectedConfig or selectedConfig == "" or selectedConfig == "Ninguna" then
-                notify("No hay configuraciÃ³n seleccionada.")
+                notify("No hay configuración seleccionada.")
                 return
             end
             local path = FOLDER .. "/" .. selectedConfig .. ".json"
@@ -4789,11 +4806,11 @@ do
                 local ok, exists = pcall(isfile, path)
                 okE = ok and exists
             end
-            if not okE then notify("La configuraciÃ³n no existe.") return end
+            if not okE then notify("La configuración no existe.") return end
             local okR, raw = pcall(readfile, path)
             if not okR or type(raw) ~= "string" then notify("Error al leer el archivo.") return end
             local okJ, data = pcall(function() return HttpService:JSONDecode(raw) end)
-            if not okJ or type(data) ~= "table" then notify("Archivo invÃ¡lido.") return end
+            if not okJ or type(data) ~= "table" then notify("Archivo inválido.") return end
             local toggles = data.Toggles or data
         
             task.spawn(function()
@@ -4809,7 +4826,7 @@ do
 
     local deletePending, deleteAt = false, 0
     Guardado:Button({
-        Title = "Eliminar configuraciÃ³n seleccionada",
+        Title = "Eliminar configuración seleccionada",
         Desc = "Pulsa dos veces para confirmar.",
         Callback = function()
             if not selectedConfig or selectedConfig == "Ninguna" then
@@ -4819,7 +4836,7 @@ do
             local now = os.clock()
             if not (deletePending and (now - deleteAt) < 4) then
                 deletePending, deleteAt = true, now
-                notify("Â¿Seguro? Pulsa otra vez para borrar: " .. selectedConfig)
+                notify("¿Seguro? Pulsa otra vez para borrar: " .. selectedConfig)
                 return
             end
             deletePending = false
@@ -4843,9 +4860,9 @@ do
 end
 
 
-local Creditos = CKOHUB:Tab({ Title = "crÃ©ditos", Icon = "gem" })
+local Creditos = CKOHUB:Tab({ Title = "créditos", Icon = "gem" })
 
-Creditos:Section({ Title = "crÃ©ditos", Icon = "crown" })
+Creditos:Section({ Title = "créditos", Icon = "crown" })
 
 Creditos:Paragraph({
     Title = "Chris",
@@ -5547,7 +5564,7 @@ Visuales:Toggle({
 })
 
 Visuales:Slider({
-    Title = "tamaÃ±o",
+    Title = "tamaño",
     Step = 0.5,
     Value = { Min = 1.0, Max = 35.0, Default = 3.5 },
     Callback = function(v) hitboxSize = v end
@@ -5613,8 +5630,8 @@ task.spawn(function()
     end
 end)
  
--- ===== ARMAS VISUALES (pistolas y cuchillos locales; solo tÃº ves el cambio) =====
--- Origen: mÃ³dulo "Armas" de JUXHUN. Depende de rutas del juego tomadas de ese script:
+-- ===== ARMAS VISUALES (pistolas y cuchillos locales; solo tú ves el cambio) =====
+-- Origen: módulo "Armas" de JUXHUN. Depende de rutas del juego tomadas de ese script:
 -- ReplicatedStorage.Shared.Item.{Guns,Knives} y ReplicatedStorage.ReplicatedSkins.Weapons
 do
     local RS = game:GetService("ReplicatedStorage")
@@ -5991,7 +6008,7 @@ do
         return values, map
     end
 
-    -- Nada se toca del juego al cargar el hub: el catÃ¡logo y el escaneo se hacen
+    -- Nada se toca del juego al cargar el hub: el catálogo y el escaneo se hacen
     -- solo la primera vez que activas un toggle o pulsas "actualizar lista".
     local loaded = false
     local function ensureLoaded()
@@ -6034,7 +6051,7 @@ do
                 local id = state.map[value]
                 if not id then return end
                 if id ~= "Original" and not cache[kind][id] then
-                    notice("Ese modelo no estÃ¡ disponible en tu cliente. Conservas tu apariencia actual.")
+                    notice("Ese modelo no está disponible en tu cliente. Conservas tu apariencia actual.")
                     return
                 end
                 selected[kind] = id
@@ -6045,7 +6062,7 @@ do
     end
     ArmasVisuales:Paragraph({
         Title = "armas visuales",
-        Desc = "Solo tÃº ves el cambio. La lista muestra los modelos cargados en tu cliente y agrega otros cuando aparecen. No cambia tu inventario.",
+        Desc = "Solo tú ves el cambio. La lista muestra los modelos cargados en tu cliente y agrega otros cuando aparecen. No cambia tu inventario.",
     })
 
     local listedRevision = cacheRevision
@@ -6119,95 +6136,12 @@ do
     end
 end
 
--- ===== INVISIBLE (portado de Vertix Hub) =====
--- Cada frame teletransporta tu raÃ­z 40 studs hacia abajo justo despuÃ©s de la fÃ­sica y la regresa antes de
--- dibujar: tu pantalla no cambia, pero la posiciÃ³n que replica el servidor queda bajo el mapa.
-do
-    local invisActivo = false
-    local conexion = nil
-    local ocupado = false
-
-    local function transparencia(estado)
-        local char = player.Character
-        if not char then return end
-        for _, v in pairs(char:GetDescendants()) do
-            if v:IsA("BasePart") then
-                if estado and v.Transparency == 0 then
-                    v:SetAttribute("CKOOrigTrans", 0)
-                    v.Transparency = 0.5
-                elseif not estado and v:GetAttribute("CKOOrigTrans") ~= nil then
-                    v.Transparency = v:GetAttribute("CKOOrigTrans")
-                    v:SetAttribute("CKOOrigTrans", nil)
-                end
-            end
-        end
-    end
-
-    local function detener()
-        if conexion then
-            conexion:Disconnect()
-            conexion = nil
-        end
-    end
-
-    local function iniciar()
-        detener()
-        conexion = RunService.Heartbeat:Connect(function()
-            if not invisActivo or ocupado then return end
-            local char = player.Character
-            local root = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if not root or not hum or hum.Health <= 0 then return end
-            if root.Position.Y > 200 then return end
-            ocupado = true
-            local cfOriginal = root.CFrame
-            local offsetOriginal = hum.CameraOffset
-            local cfInvisible = cfOriginal * CFrame.new(0, -40, 0)
-            root.CFrame = cfInvisible
-            hum.CameraOffset = cfInvisible:ToObjectSpace(CFrame.new(cfOriginal.Position)).Position
-            RunService.RenderStepped:Wait()
-            if root.Parent and hum.Parent then
-                root.CFrame = cfOriginal
-                hum.CameraOffset = offsetOriginal
-            end
-            ocupado = false
-        end)
-    end
-
-    Movimiento:Section({ Title = "invisible", Icon = "ghost" })
-    Movimiento:Toggle({
-        Title = "Invisible",
-        Value = false,
-        Callback = function(v)
-            invisActivo = v == true
-            transparencia(invisActivo)
-            if invisActivo then
-                iniciar()
-            else
-                detener()
-            end
-        end,
-    })
-    Movimiento:Paragraph({
-        Title = "invisible",
-        Desc = "Tu personaje se ve semitransparente solo para ti. El efecto depende de cÃ³mo replica el juego tu posiciÃ³n.",
-    })
-
-    player.CharacterAdded:Connect(function()
-        ocupado = false
-        if invisActivo then
-            task.wait(0.5)
-            transparencia(true)
-        end
-    end)
-end
-
--- ===== USUARIOS ACTIVOS (contador de quiÃ©n usa CKO HUB) =====
--- Protocolo propio (ver CONFIG): POST {ENDPOINT}/ping con {"id": "<id anÃ³nimo de sesiÃ³n>"} cada INTERVALO s,
--- y GET {ENDPOINT}/activos que devuelve {"activos": <nÃºmero>}. No envÃ­a tu nombre ni tu UserId.
+-- ===== USUARIOS ACTIVOS (contador de quién usa CKO HUB) =====
+-- Protocolo propio (ver CONFIG): POST {ENDPOINT}/ping con {"id": "<id anónimo de sesión>"} cada INTERVALO s,
+-- y GET {ENDPOINT}/activos que devuelve {"activos": <número>}. No envía tu nombre ni tu UserId.
 do
     local CONFIG = {
-        ENDPOINT = "",   -- SIN CONFIGURAR: URL base de tu servidor, sin "/" al final. VacÃ­o = funciÃ³n desactivada.
+        ENDPOINT = "",   -- SIN CONFIGURAR: URL base de tu servidor, sin "/" al final. Vacío = función desactivada.
         INTERVALO = 60,  -- segundos entre ping y consulta (sin calibrar)
     }
     local HS = game:GetService("HttpService")
@@ -6409,9 +6343,9 @@ local KillSoundVolume = 1
 
 local KillSounds = {
     { Name = "ES HACKER",           Id = "126835547301650" },
-    { Name = "DOMIDIOS VOLVÃ",      Id = "75227901457581" },
-    { Name = "BOYKA APLICACIÃ“N",    Id = "74574513441326" },
-    { Name = "AGÃRRATE DOMIDIOS",   Id = "132837271823305" },
+    { Name = "DOMIDIOS VOLVÍ",      Id = "75227901457581" },
+    { Name = "BOYKA APLICACIÓN",    Id = "74574513441326" },
+    { Name = "AGÁRRATE DOMIDIOS",   Id = "132837271823305" },
     { Name = "MAMBO",               Id = "131928826207735" },
     { Name = "SUAVE SUAVE",         Id = "107166596193919" },
     { Name = "ESTRELLA",            Id = "109296938403067" },
@@ -6428,7 +6362,7 @@ local KillSounds = {
     { Name = "OwO",                 Id = "71942674274967" },
     { Name = "SEMPAI >.<",          Id = "115498703521334" },
     { Name = "Ahhh:3",              Id = "83559496188823" },
-    { Name = "Ã±yaa >//~//<",        Id = "78798011197804" },
+    { Name = "ñyaa >//~//<",        Id = "78798011197804" },
     { Name = "sonido de kill 1",    Id = "111933479816547" },
     { Name = "sonido de kill 2",    Id = "120345946057070" },
     { Name = "sonido de kill 3",    Id = "103982854252057" },
@@ -6721,7 +6655,7 @@ do
                 martilloUltimoAviso = ahora
                 pcall(function()
                     game:GetService("StarterGui"):SetCore("SendNotification", {
-                        Title = "CKO HUB", Text = "AhÃ­ no hay nada que borrar.", Duration = 2
+                        Title = "CKO HUB", Text = "Ahí no hay nada que borrar.", Duration = 2
                     })
                 end)
             end
@@ -6882,7 +6816,7 @@ do
             else
                 pcall(function()
                     game:GetService("StarterGui"):SetCore("SendNotification", {
-                        Title = "CKO HUB", Text = "No se encontrÃ³ la mochila.", Duration = 3
+                        Title = "CKO HUB", Text = "No se encontró la mochila.", Duration = 3
                     })
                 end)
             end
@@ -6900,19 +6834,19 @@ do
         end
     })
     Estructuras:Paragraph({
-        Title = "CÃ³mo se usa",
-        Desc = "1. Pulsa Dar martillo delete (queda activo entre rondas).\n2. EquÃ­palo desde la mochila.\n3. Toca la pared (se marca en verde).\n4. Toca otra vez la misma y desaparece.\nSi el juego te lo quita, se vuelve a dar solo. Usa Quitar para desactivarlo de verdad."
+        Title = "Cómo se usa",
+        Desc = "1. Pulsa Dar martillo delete (queda activo entre rondas).\n2. Equípalo desde la mochila.\n3. Toca la pared (se marca en verde).\n4. Toca otra vez la misma y desaparece.\nSi el juego te lo quita, se vuelve a dar solo. Usa Quitar para desactivarlo de verdad."
     })
 
     Estructuras:Section({ Title = "Modo manual", Icon = "mouse-pointer" })
     Estructuras:Toggle({
         Title = "Destruir tocando",
-        Desc = "Apagado por defecto. Solo borra al tocar cuando tÃº lo activas.",
+        Desc = "Apagado por defecto. Solo borra al tocar cuando tú lo activas.",
         Value = false,
         Callback = function(v) structManualEnabled = v end
     })
 
-    Estructuras:Section({ Title = "AutomÃ¡tico", Icon = "radar" })
+    Estructuras:Section({ Title = "Automático", Icon = "radar" })
     Estructuras:Button({
         Title = "Destruir alrededor",
         Callback = function()
@@ -6930,7 +6864,7 @@ do
         Callback = function(v) structAutoEnabled = v end
     })
     Estructuras:Slider({
-        Title = "Radio de destrucciÃ³n",
+        Title = "Radio de destrucción",
         Step = 10,
         Value = { Min = 30, Max = 600, Default = 150 },
         Callback = function(v) structRadius = v end
@@ -7027,8 +6961,8 @@ do
         if not NowPlayingParagraph then return end
         if not song then
             pcall(function()
-                NowPlayingParagraph:SetTitle("Sin canciÃ³n seleccionada")
-                NowPlayingParagraph:SetDesc("Elige una canciÃ³n y pulsa Reproducir")
+                NowPlayingParagraph:SetTitle("Sin canción seleccionada")
+                NowPlayingParagraph:SetDesc("Elige una canción y pulsa Reproducir")
             end)
             return
         end
@@ -7040,13 +6974,13 @@ do
         elseif MusicPlayer.Playing then
             estado = fmtTime(pos) .. " / " .. fmtTime(dur)
         elseif dur > 0 then
-            estado = "DuraciÃ³n: " .. fmtTime(dur) .. " â€¢ Pulsa Reproducir"
+            estado = "Duración: " .. fmtTime(dur) .. " • Pulsa Reproducir"
         else
-            estado = "Cargando duraciÃ³n... â€¢ Pulsa Reproducir para empezar"
+            estado = "Cargando duración... • Pulsa Reproducir para empezar"
         end
         pcall(function()
             NowPlayingParagraph:SetTitle(song.Name)
-            NowPlayingParagraph:SetDesc(estado .. " â€¢ ID: " .. song.Id)
+            NowPlayingParagraph:SetDesc(estado .. " • ID: " .. song.Id)
         end)
     end
 
@@ -7063,7 +6997,7 @@ do
         local token = musicLoadToken
         MusicPlayer:Stop()
         MusicPlayer.SoundId = "rbxassetid://" .. song.Id
-        UpdateNowPlaying("Cargando... â€¢ Pulsa Reproducir para empezar")
+        UpdateNowPlaying("Cargando... • Pulsa Reproducir para empezar")
         task.spawn(function()
             local t0 = os.clock()
             while token == musicLoadToken and os.clock() - t0 < 10 do
@@ -7133,13 +7067,13 @@ do
     local function PauseSong()
         if MusicPlayer.Playing then MusicPlayer:Pause() end
         autoPlayNext = false
-        UpdateNowPlaying("PAUSADO â€¢ " .. fmtTime(MusicPlayer.TimePosition) .. " / " .. fmtTime(MusicPlayer.TimeLength))
+        UpdateNowPlaying("PAUSADO • " .. fmtTime(MusicPlayer.TimePosition) .. " / " .. fmtTime(MusicPlayer.TimeLength))
     end
 
     local function StopSong()
         MusicPlayer:Stop()
         autoPlayNext = false
-        UpdateNowPlaying("DETENIDO â€¢ DuraciÃ³n: " .. fmtTime(MusicPlayer.TimeLength) .. " â€¢ Pulsa Reproducir")
+        UpdateNowPlaying("DETENIDO • Duración: " .. fmtTime(MusicPlayer.TimeLength) .. " • Pulsa Reproducir")
     end
 
     MusicPlayer.Ended:Connect(function()
@@ -7147,7 +7081,7 @@ do
         if autoPlayNext then
             NextSong(true)
         else
-            UpdateNowPlaying("TerminÃ³ â€¢ Pulsa Reproducir")
+            UpdateNowPlaying("Terminó • Pulsa Reproducir")
         end
     end)
 
@@ -7180,8 +7114,8 @@ do
 
     Musica:Section({ Title = "Ahora suena", Icon = "music" })
     NowPlayingParagraph = Musica:Paragraph({
-        Title = "Sin canciÃ³n seleccionada",
-        Desc = "Elige una canciÃ³n y pulsa Reproducir para empezar"
+        Title = "Sin canción seleccionada",
+        Desc = "Elige una canción y pulsa Reproducir para empezar"
     })
 
     Musica:Section({ Title = "Controles", Icon = "sliders" })
@@ -7189,7 +7123,7 @@ do
     Musica:Button({ Title = "Siguiente", Callback = function() NextSong(autoPlayNext) end })
     Musica:Button({
         Title = "Pique a reproducir",
-        Desc = "La mÃºsica NO empieza sola. Pulsa aquÃ­ para que suene.",
+        Desc = "La música NO empieza sola. Pulsa aquí para que suene.",
         Callback = function() PlaySong() end
     })
     Musica:Button({ Title = "Pausar", Callback = function() PauseSong() end })
@@ -7197,12 +7131,12 @@ do
 
     Musica:Section({ Title = "Preferencias", Icon = "settings" })
     Musica:Toggle({
-        Title = "ReproducciÃ³n aleatoria",
+        Title = "Reproducción aleatoria",
         Value = false,
         Callback = function(state) ShuffleOn = state end
     })
     Musica:Toggle({
-        Title = "Repetir canciÃ³n",
+        Title = "Repetir canción",
         Value = false,
         Callback = function(state) MusicPlayer.Looped = state end
     })
@@ -7220,7 +7154,7 @@ do
     if #initialOptions == 0 then table.insert(initialOptions, "Sin canciones") end
 
     SongDropdown = Musica:Dropdown({
-        Title = "Seleccionar canciÃ³n",
+        Title = "Seleccionar canción",
         Values = initialOptions,
         Value = initialOptions[1],
         Callback = function(selected)
@@ -7233,10 +7167,10 @@ do
         end
     })
 
-    Musica:Section({ Title = "AÃ±adir canciones", Icon = "plus" })
+    Musica:Section({ Title = "Añadir canciones", Icon = "plus" })
     Musica:Input({
-        Title = "Nombre de la canciÃ³n",
-        Placeholder = "Ej: Mi canciÃ³n",
+        Title = "Nombre de la canción",
+        Placeholder = "Ej: Mi canción",
         Callback = function(value) NewName = value end
     })
     Musica:Input({
@@ -7248,7 +7182,7 @@ do
         Title = "Probar ID",
         Callback = function()
             local id = parseAudioId(NewId)
-            if not id then notifyMusic("ID invÃ¡lido.") return end
+            if not id then notifyMusic("ID inválido.") return end
             table.insert(SongList, { Name = "Prueba " .. id, Id = id })
             RefreshDropdownOptions()
             SelectSong(#SongList, false)
@@ -7256,22 +7190,22 @@ do
         end
     })
     Musica:Button({
-        Title = "AÃ±adir canciÃ³n",
+        Title = "Añadir canción",
         Callback = function()
             local id = parseAudioId(NewId)
             if NewName == "" then notifyMusic("Escribe un nombre.") return end
-            if not id then notifyMusic("ID invÃ¡lido.") return end
+            if not id then notifyMusic("ID inválido.") return end
             for _, song in ipairs(SongList) do
-                if song.Id == id then notifyMusic("Esa canciÃ³n ya estÃ¡ en la lista.") return end
+                if song.Id == id then notifyMusic("Esa canción ya está en la lista.") return end
             end
             table.insert(SongList, { Name = NewName, Id = id })
             RefreshDropdownOptions()
-            notifyMusic("AÃ±adida: " .. NewName)
+            notifyMusic("Añadida: " .. NewName)
         end
     })
     Musica:Paragraph({
         Title = "Nota",
-        Desc = #SongList .. " canciones cargadas. TambiÃ©n puedes aÃ±adir mÃ¡s con nombre + ID."
+        Desc = #SongList .. " canciones cargadas. También puedes añadir más con nombre + ID."
     })
 end
 
@@ -7288,11 +7222,11 @@ do
             killpistola = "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",
         },
         Specs = {
-            { id = "autofarm",    toggle = "auto farmear evento",  menu = "botÃ³n de auto farm",           file = "CKOHub_autofarm.png",  label = "FARM",   col = 2, y = -62 },
-            { id = "agresivo",    toggle = "auto shoot agresivo",  menu = "botÃ³n de auto shoot agresivo", file = "CKOHub_agresivo.png",  label = "AGRES",  col = 2, y = 0 },
-            { id = "autoshoot",   toggle = "auto shoot",           menu = "botÃ³n de auto shoot",          file = "CKOHub_autoshoot.png", label = "SHOOT",  col = 2, y = 62 },
-            { id = "silent",      toggle = "silent aim",           menu = "botÃ³n de silent aim",          file = "CKOHub_silent.png",    label = "SILENT", col = 3, y = -31 },
-            { id = "killpistola", toggle = "kill all pistola",     menu = "botÃ³n de kill all pistola",    file = "CKOHub_killpist.png",  label = "KILL",   col = 3, y = 31 },
+            { id = "autofarm",    toggle = "auto farmear evento",  menu = "botón de auto farm",           file = "CKOHub_autofarm.png",  label = "FARM",   col = 2, y = -62 },
+            { id = "agresivo",    toggle = "auto shoot agresivo",  menu = "botón de auto shoot agresivo", file = "CKOHub_agresivo.png",  label = "AGRES",  col = 2, y = 0 },
+            { id = "autoshoot",   toggle = "auto shoot",           menu = "botón de auto shoot",          file = "CKOHub_autoshoot.png", label = "SHOOT",  col = 2, y = 62 },
+            { id = "silent",      toggle = "silent aim",           menu = "botón de silent aim",          file = "CKOHub_silent.png",    label = "SILENT", col = 3, y = -31 },
+            { id = "killpistola", toggle = "kill all pistola",     menu = "botón de kill all pistola",    file = "CKOHub_killpist.png",  label = "KILL",   col = 3, y = 31 },
         },
     }
 
@@ -7507,14 +7441,122 @@ do
     })
     Aimbot:Slider({
         Title = "Delay de Disparo",
-        Desc = "Sube esto si el tiro no cuenta daÃ±o. (Segundos)",
+        Desc = "Sube esto si el tiro no cuenta daño. (Segundos)",
         Step = 0.01,
         Value = { Min = 0.05, Max = 0.80, Default = 0.10 },
         Callback = function(v) macroShootDelay = v end
     })
 end
 
-if CKOHUB.FinishInitialization then CKOHUB:FinishInitialization() end
+if CKOHUB.FinishInitialization then 
+-- ===== TRIGGER BOT + TECLADO VISUAL (activables desde Settings) =====
+do
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local LP = Players.LocalPlayer
+    local camera = workspace.CurrentCamera
+
+    -- ---------- TRIGGER BOT ----------
+    local TB = { on = false, radius = 35, conn = nil, last = 0 }
+
+    local function enemigoBajoMira()
+        local cam = workspace.CurrentCamera
+        local center = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+        local myChar = LP.Character
+        if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return false end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LP and esEnemigoValido(p) then
+                local c = p.Character
+                local head = c and c:FindFirstChild("Head")
+                if head then
+                    local pos, on = cam:WorldToViewportPoint(head.Position)
+                    if on and pos.Z > 0 and (Vector2.new(pos.X, pos.Y) - center).Magnitude <= TB.radius then
+                        -- línea de visión: el primer golpe debe ser el enemigo (wall check)
+                        local params = RaycastParams.new()
+                        params.FilterType = Enum.RaycastFilterType.Exclude
+                        params.FilterDescendantsInstances = { myChar }
+                        local origen = cam.CFrame.Position
+                        local hit = workspace:Raycast(origen, head.Position - origen, params)
+                        if hit and hit.Instance and hit.Instance:IsDescendantOf(c) then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+
+    local function disparar()
+        local tool = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
+        if not tool then return end
+        pcall(function()
+            if mouse1press then
+                mouse1press() task.wait(0.02) mouse1release()
+            elseif mouse1click then
+                mouse1click()
+            else
+                tool:Activate()
+            end
+        end)
+    end
+
+    local function triggerSet(v)
+        TB.on = v and true or false
+        if TB.conn then TB.conn:Disconnect() TB.conn = nil end
+        if TB.on then
+            TB.conn = RunService.Heartbeat:Connect(function()
+                if not TB.on then return end
+                if os.clock() - TB.last < 0.05 then return end
+                TB.last = os.clock()
+                if enemigoBajoMira() then disparar() end
+            end)
+        end
+    end
+
+    -- ---------- TECLADO VISUAL ----------
+    local KB_URL = "https://raw.githubusercontent.com/oliverochvyr-del/Poi/refs/heads/main/Teclado"
+    local kbGuis = {}
+    local kbOn = false
+    local function tecladoSet(v)
+        kbOn = v and true or false
+        if not kbOn then
+            for _, g in ipairs(kbGuis) do pcall(function() g:Destroy() end) end
+            kbGuis = {}
+            return
+        end
+        local gui = LP:WaitForChild("PlayerGui")
+        local antes = {}
+        for _, c in ipairs(gui:GetChildren()) do antes[c] = true end
+        local ok, err = pcall(function() loadstring(game:HttpGet(KB_URL))() end)
+        if not ok then warn("[CKO] teclado: " .. tostring(err)) end
+        for _, c in ipairs(gui:GetChildren()) do
+            if not antes[c] and c:IsA("ScreenGui") then table.insert(kbGuis, c) end
+        end
+    end
+
+    -- ---------- UI en Settings ----------
+    Settings:Section({ Title = "triggerbot", Icon = "crosshair" })
+    Settings:Toggle({
+        Title = "triggerbot",
+        Default = false,
+        Callback = function(v) triggerSet(v) end
+    })
+    Settings:Slider({
+        Title = "radio triggerbot",
+        Value = { Min = 5, Max = 120, Default = 35 },
+        Callback = function(v) TB.radius = v end
+    })
+
+    Settings:Section({ Title = "teclado visual", Icon = "keyboard" })
+    Settings:Toggle({
+        Title = "teclado visual",
+        Default = false,
+        Callback = function(v) tecladoSet(v) end
+    })
+end
+
+CKOHUB:FinishInitialization() end
 
 do
     local UIS_G = game:GetService("UserInputService")
