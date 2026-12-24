@@ -1,0 +1,1334 @@
+-- Teclado visual CKO HUB (standalone)
+-- Ejecutar directo; no depende del hub.
+local userInputService = game:GetService("UserInputService")
+local players = game:GetService("Players")
+local runService = game:GetService("RunService")
+local localPlayer = players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local color = Color3.new(0, 0, 0)
+local color2 = Color3.new(1, 1, 1)
+local fromRGB = Color3.fromRGB
+
+local val = {
+  {
+    1.5, { { "1", "1", 1 }, { "2", "2", 1 }, { "3", "3", 1 }, { "4", "4", 1 }, { "5", "5", 1 } }, }, {
+    0, {
+      { "tab", "TAB", 1.5 }, { "q", "Q", 1 }, { "w", "W", 1 }, { "e", "E", 1 }, { "r", "R", 1 }, { "t", "T", 1 }, }, }, {
+    0, {
+      { "caps", "CAPS", 1.8 }, { "a", "A", 1 }, { "s", "S", 1 }, { "d", "D", 1 }, { "f", "F", 1 }, { "g", "G", 1 }, }, }, {
+    0, {
+      { "shift", "SHIFT", 2.2 }, { "z", "Z", 1 }, { "x", "X", 1 }, { "c", "C", 1 }, { "v", "V", 1 }, }, }, { 0, { { "ctrl", "CTRL", 1.4 }, { "alt", "ALT", 1.3 }, { "space", "", 4.2 } } }, }
+
+local val2 = {
+  One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Tab = "tab", CapsLock = "caps", LeftShift = "shift", RightShift = "shift", LeftControl = "ctrl", RightControl = "ctrl", LeftAlt = "alt", RightAlt = "alt", Space = "space", }
+
+local val3 = {
+  { name = "Arcoiris", color = nil }, { name = "Cian", color = fromRGB(0, 225, 255) }, { name = "Rojo", color = fromRGB(255, 40, 70) }, { name = "Morado", color = fromRGB(175, 80, 255) }, { name = "Verde", color = fromRGB(60, 255, 120) }, { name = "Rosa", color = fromRGB(255, 70, 200) }, { name = "Naranja", color = fromRGB(255, 140, 30) }, { name = "Amarillo", color = fromRGB(255, 220, 40) }, { name = "Azul", color = fromRGB(60, 120, 255) }, {
+    name = "Blanco", flow = { fromRGB(150, 150, 165), fromRGB(255, 255, 255) }, plate = fromRGB(240, 240, 245), litText = fromRGB(10, 10, 14), }, {
+    name = "Negro", flow = { fromRGB(0, 0, 0), fromRGB(70, 70, 82) }, plate = fromRGB(235, 235, 240), light = true, }, }
+
+local val4 = 1
+
+local function helper(val5)
+  local element = val3[val4]
+
+  if element.flow then
+    local val6 = os.clock()
+    local val7 = math.sin(val6 * 2.4 - val5 * 9.4)
+    return element.flow[1]:Lerp(element.flow[2], 0.5 + 0.5 * val7)
+  elseif not element.color then
+    return Color3.fromHSV((os.clock() * 0.22 + val5) % 1, 0.85, 1)
+  else
+    if not element.h then
+      local h, s, v = element.color:ToHSV()
+
+      element.h = h
+      element.s = s
+      element.v = v
+    end
+
+    local val8 = 0.5 + 0.5 * math.sin(os.clock() * 2.4 - val5 * 9.4)
+    local val9 = math.clamp(element.s * (1 - 0.35 * val8 * val8), 0, 1)
+    local val10 = math.clamp(element.v * (0.6 + 0.4 * val8), 0, 1)
+    return Color3.fromHSV((element.h + 0.045 * (val8 - 0.5)) % 1, val9, val10)
+  end
+end
+
+local val11 = {
+  {
+    name = "Mecanico RGB", radius = 8, glow = "fill", house = true, gloss = true, gradient = true, base = fromRGB(30, 30, 40), strokeT = 1.5, strokeDim = 0.35, drop = 3, scaleDown = 0.04, font = Enum.Font.GothamBlack, inset = { 4, 3, 8, 9 }, }, {
+    name = "Minimal", radius = 7, base = fromRGB(18, 18, 24), baseT = 0.3, strokeT = 1.5, strokeDim = 0.55, font = Enum.Font.GothamMedium, lower = true, inset = { 2, 2, 4, 4 }, litDim = 0.3, }, {
+    name = "Retro", radius = "pill", house = true, houseColor = fromRGB(70, 52, 40), gradient = true, gradEnd = fromRGB(205, 195, 170), base = fromRGB(228, 218, 192), noRGB = true, strokeColor = fromRGB(70, 52, 40), strokeT = 2, lit = fromRGB(224, 72, 50), textColor = fromRGB(70, 52, 40), litText = color2, font = Enum.Font.SpecialElite, drop = 3, inset = { 5, 4, 10, 10 }, big = 16, }, {
+    name = "Cyber", radius = 2, base = fromRGB(8, 12, 20), baseT = 0.05, strokeT = 1.5, strokeDim = 0.1, underline = true, font = Enum.Font.Code, litT = 0.4, inset = { 2, 2, 4, 4 }, litDim = 0, }, {
+    name = "Neon", radius = 10, glow = "stroke", base = fromRGB(8, 8, 14), baseT = 1, litT = 0.55, strokeT = 3, strokeDim = 0, font = Enum.Font.GothamBold, inset = { 3, 3, 6, 6 }, litDim = 0, }, {
+    name = "Clasico", radius = 5, base = fromRGB(0, 0, 0), strokeT = 1, strokeDim = 0, textWhite = true, font = Enum.Font.GothamMedium, lower = true, inset = { 2, 2, 4, 4 }, litDim = 0.1, }, {
+    name = "Cristal", radius = 12, glow = "stroke", gloss = true, base = color2, baseT = 0.84, litT = 0.35, strokeT = 1.5, strokeDim = 0, textWhite = true, font = Enum.Font.GothamBold, inset = { 3, 3, 6, 6 }, litDim = 0, }, {
+    name = "Pixel", radius = 0, house = true, houseColor = fromRGB(0, 0, 0), base = fromRGB(14, 14, 20), strokeT = 3, strokeDim = 0, drop = 3, font = Enum.Font.Arcade, inset = { 3, 2, 6, 8 }, litDim = 0.1, big = 15, }, {
+    name = "Bloque 3D", radius = 9, house = true, houseAccent = 0.65, idleAccent = 0.35, gloss = true, base = fromRGB(30, 30, 40), strokeT = 1, strokeDim = 0.7, drop = 5, font = Enum.Font.GothamBlack, inset = { 3, 2, 6, 10 }, litDim = 0, textWhite = true, }, }
+
+local val12 = {
+  {
+    name = "Gamer", kb = 1, corner = 0.46, base = fromRGB(24, 24, 32), gradient = true, strokeT = 3, strokeDim = 0.15, w = 2.1, h = 3.7, cable = "straight", bars = true, side = true, dpi = true, glowStroke = true, ring = true, split = true, }, {
+    name = "Minimal", kb = 2, corner = 0.5, base = fromRGB(18, 18, 24), baseT = 0.3, shellT = 1, shellLitT = 0.2, strokeT = 2, strokeDim = 0.4, w = 1.9, h = 3.3, split = true, ring = true, glowStroke = true, }, {
+    name = "Retro", kb = 3, corner = 0.2, base = fromRGB(214, 204, 178), gradient = true, noRGB = true, strokeColor = fromRGB(70, 52, 40), lit = fromRGB(224, 72, 50), strokeT = 3, w = 2, h = 3.3, cable = "coil", split = true, ring = true, }, {
+    name = "Cyber", kb = 4, corner = 0.12, base = fromRGB(8, 12, 20), baseT = 0.05, shellT = 0.35, shellLitT = 0.3, strokeT = 2, strokeDim = 0.1, w = 1.9, h = 3.9, cable = "straight", rotBars = true, dpi = true, split = true, ring = true, glowStroke = true, }, {
+    name = "Neon", kb = 5, corner = 0.46, base = fromRGB(8, 8, 14), baseT = 1, shellT = 1, shellLitT = 0.5, strokeT = 3.5, strokeDim = 0, glowStroke = true, w = 2.1, h = 3.7, cable = "straight", ring = true, split = true, }, {
+    name = "Clasico", kb = 6, corner = 0.5, base = fromRGB(12, 12, 14), gradient = true, strokeT = 2, bodyStroke = fromRGB(205, 205, 215), ringColor = fromRGB(235, 235, 240), ringT = 4, wheelColor = fromRGB(30, 90, 255), lineColor = fromRGB(45, 45, 52), shellLitT = 0.1, w = 2, h = 4, split = true, ring = true, }, {
+    name = "Cristal", kb = 7, corner = 0.5, base = color2, baseT = 0.86, shellT = 0.86, shellLitT = 0.35, strokeT = 2, strokeDim = 0, glowStroke = true, w = 2, h = 3.5, ring = true, split = true, }, {
+    name = "Pixel", kb = 8, corner = 0.06, base = fromRGB(10, 10, 14), strokeT = 3, strokeDim = 0, w = 2, h = 3.5, cable = "straight", ring = true, split = true, dpi = true, }, }
+
+local val13 = 1
+local val14 = 1
+
+local inputOverlay = Instance.new("ScreenGui")
+inputOverlay.Name = "InputOverlay"
+inputOverlay.ResetOnSpawn = false
+inputOverlay.IgnoreGuiInset = true
+inputOverlay.DisplayOrder = 100
+inputOverlay.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+inputOverlay.Parent = playerGui
+
+local function createUICorner(parent, cornerRadius)
+  local uiCorner = Instance.new("UICorner")
+  uiCorner.CornerRadius = cornerRadius
+  uiCorner.Parent = parent
+
+  return uiCorner
+end
+
+local val15 = {}
+
+local function createFrame(name)
+  local element2 = {}
+
+  local frame = Instance.new("Frame")
+  frame.Name = name
+  frame.BackgroundTransparency = 1
+  frame.Size = UDim2.fromOffset(240, 200)
+  frame.Parent = inputOverlay
+
+  element2.frame = frame
+  element2.scale = Instance.new("UIScale")
+  element2.scale.Scale = 1
+  element2.scale.Parent = frame
+
+  local plate = Instance.new("Frame")
+  plate.Name = "Plate"
+  plate.Active = true
+  plate.ZIndex = 1
+  plate.BackgroundColor3 = fromRGB(12, 12, 18)
+  plate.BackgroundTransparency = 0.12
+  plate.Position = UDim2.fromOffset(-16, -16)
+  plate.Size = UDim2.new(1, 32, 1, 32)
+  plate.Parent = frame
+
+  createUICorner(plate, UDim.new(0, 20))
+
+  element2.plate = plate
+  element2.stroke = Instance.new("UIStroke")
+  element2.stroke.Thickness = 3.5
+  element2.stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+  element2.stroke.Parent = plate
+  element2.grad = Instance.new("UIGradient")
+  element2.grad.Parent = element2.stroke
+  element2.bg = Instance.new("UIGradient")
+  element2.bg.Rotation = 90
+  element2.bg.Color = ColorSequence.new(fromRGB(46, 46, 62), fromRGB(10, 10, 16))
+  element2.bg.Parent = plate
+
+  local content = Instance.new("Frame")
+  content.Name = "Content"
+  content.ZIndex = 2
+  content.BackgroundTransparency = 1
+  content.Size = UDim2.fromScale(1, 1)
+  content.Parent = frame
+
+  element2.content = content
+  element2.moveStroke = Instance.new("UIStroke")
+  element2.moveStroke.Color = fromRGB(255, 159, 26)
+  element2.moveStroke.Thickness = 3
+  element2.moveStroke.Enabled = false
+  element2.moveStroke.Parent = frame
+
+  val15[#val15 + 1] = element2
+  return element2
+end
+
+local teclado = createFrame("CKO HUB")
+local mouse = createFrame("Mouse")
+teclado.frame.Position = UDim2.new(0.03, 0, 0.45, 0)
+
+local function helper2()
+  local element3 = val3[val4]
+  local plate2 = element3.plate or element3.color
+  local colorSequence
+
+  if plate2 then
+    colorSequence = ColorSequence.new({
+      ColorSequenceKeypoint.new(0, plate2), ColorSequenceKeypoint.new(0.5, plate2:Lerp(color, 0.75)), ColorSequenceKeypoint.new(1, plate2), })
+  else
+    local val16 = {}
+
+    for i = 0, 6 do
+      val16[#val16 + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6 % 1, 0.9, 1))
+    end
+
+    val16[#val16] = ColorSequenceKeypoint.new(1, Color3.fromHSV(0, 0.9, 1))
+    colorSequence = ColorSequence.new(val16)
+  end
+
+  for index, value in ipairs(val15) do
+    value.grad.Color = colorSequence
+  end
+end
+
+helper2()
+
+local val17 = {}
+local val18 = {}
+
+local function helper3(inst, prop, offset, val19, fixed)
+  val17[#val17 + 1] = {
+    inst = inst, prop = prop, offset = offset, dim = val19 or 0, fixed = fixed, }
+end
+
+local function helper4(inst2, prop2, offset2, val20)
+  val18[#val18 + 1] = {
+    inst = inst2, prop = prop2, offset = offset2, dim = val20 or 0, }
+end
+
+local val21 = {}
+local val22 = {}
+local val23 = 388
+local content2 = teclado.content
+local val24 = 0
+
+local function createFrame2(fn, val25, val26, val27)
+  local marcaCKO = Instance.new("Frame")
+  marcaCKO.Name = "CKO"
+  marcaCKO.BackgroundTransparency = 1
+  marcaCKO.ZIndex = 5
+
+  local uiListLayout = Instance.new("UIListLayout")
+  uiListLayout.FillDirection = Enum.FillDirection.Horizontal
+  uiListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+  uiListLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+  uiListLayout.Padding = UDim.new(0, 2)
+  uiListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+  uiListLayout.Parent = marcaCKO
+
+  local textLabel = Instance.new("TextLabel")
+  textLabel.LayoutOrder = 1
+  textLabel.ZIndex = 5
+  textLabel.BackgroundTransparency = 1
+  textLabel.AutomaticSize = Enum.AutomaticSize.XY
+  textLabel.Size = UDim2.fromOffset(0, 0)
+  textLabel.Font = Enum.Font.GothamBlack
+  textLabel.TextSize = val25
+  textLabel.Text = "CKO"
+  textLabel.TextColor3 = color2
+  textLabel.Parent = marcaCKO
+
+  local frame2 = Instance.new("Frame")
+  frame2.LayoutOrder = 2
+  frame2.ZIndex = 5
+  frame2.BackgroundColor3 = color2
+  frame2.Size = UDim2.fromOffset(math.floor(val25 * 0.5), math.floor(val25 * 0.5))
+  frame2.Parent = marcaCKO
+
+  createUICorner(frame2, UDim.new(1, 0))
+
+  fn(textLabel, "TextColor3", val26, 0, val27)
+  fn(frame2, "BackgroundColor3", val26 + 0.1, 0, val27)
+
+  return marcaCKO
+end
+
+local function helper5(val35, val28, val29, val30, val31, val32, val33, val34, val36)
+  local function helper6(val37)
+    if val35.radius == "pill" then
+      return UDim.new(1, 0)
+    end
+
+    return UDim.new(0, val35.radius + val37)
+  end
+
+  local glowKind, frame3
+
+  if val35.glow == "fill" then
+    glowKind = "fill"
+
+    frame3 = Instance.new("Frame")
+    frame3.ZIndex = 2
+    frame3.BackgroundColor3 = color2
+    frame3.BackgroundTransparency = 0.85
+    frame3.Position = UDim2.fromOffset(val30 - 3, val31 - 3)
+    frame3.Size = UDim2.fromOffset(val32 + 6, val33 + 6)
+    frame3.Parent = content2
+
+    createUICorner(frame3, helper6(5))
+  elseif val35.glow == "stroke" then
+    glowKind = "stroke"
+
+    local frame4 = Instance.new("Frame")
+    frame4.ZIndex = 2
+    frame4.BackgroundTransparency = 1
+    frame4.Position = UDim2.fromOffset(val30 + 2, val31 + 2)
+    frame4.Size = UDim2.fromOffset(val32 - 4, val33 - 4)
+    frame4.Parent = content2
+
+    createUICorner(frame4, helper6(2))
+
+    frame3 = Instance.new("UIStroke")
+    frame3.Thickness = 7
+    frame3.Transparency = 0.8
+    frame3.Parent = frame4
+  end
+
+  local frame5
+
+  if val35.house and not val36 then
+    frame5 = Instance.new("Frame")
+    frame5.ZIndex = 3
+    frame5.BackgroundColor3 = val35.houseColor or fromRGB(8, 8, 12)
+    frame5.Position = UDim2.fromOffset(val30 + 1, val31 + 1)
+    frame5.Size = UDim2.fromOffset(val32 - 2, val33 - 2)
+    frame5.Parent = content2
+
+    createUICorner(frame5, helper6(1))
+  end
+
+  local inset = val35.inset or { 2, 2, 4, 4 }
+
+  if val36 then
+    inset = { 3, 2, 6, 4 }
+  end
+
+  local val38 = val30 + inset[1]
+  local val39 = val31 + inset[2]
+  local val40 = val32 - inset[3]
+  local val41 = val36 and 1
+  local val42 = val33 - inset[4]
+  local drop = val41 or val35.drop or 0
+
+  local frame6 = Instance.new("Frame")
+  frame6.Name = val28
+  frame6.ZIndex = 4
+  frame6.BackgroundColor3 = val35.base
+  frame6.BackgroundTransparency = val35.baseT or 0
+  frame6.Position = UDim2.fromOffset(val38, val39)
+  frame6.Size = UDim2.fromOffset(val40, val42)
+  frame6.Parent = content2
+
+  createUICorner(frame6, val35.radius == "pill" and UDim.new(1, 0)
+    or UDim.new(0, math.max(2, val35.radius - (val35.house and 1 or 0))))
+
+  if val35.gradient then
+    local uiGradient = Instance.new("UIGradient")
+    uiGradient.Rotation = 90
+    uiGradient.Color = ColorSequence.new(color2, val35.gradEnd or fromRGB(135, 135, 150))
+    uiGradient.Parent = frame6
+  end
+
+  local uiStroke = Instance.new("UIStroke")
+  uiStroke.Thickness = val35.strokeT
+  uiStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+  uiStroke.Parent = frame6
+
+  local uiScale
+
+  if val35.scaleDown then
+    uiScale = Instance.new("UIScale")
+    uiScale.Parent = frame6
+  end
+
+  if val35.gloss and not val36 then
+    local frame7 = Instance.new("Frame")
+    frame7.BackgroundColor3 = color2
+    frame7.BackgroundTransparency = 0.9
+    frame7.Position = UDim2.new(0, 4, 0, 3)
+    frame7.Size = UDim2.new(1, -8, 0.3, 0)
+    frame7.Parent = frame6
+
+    createUICorner(frame7, UDim.new(0, 5))
+  end
+
+  local frame8
+
+  if val35.underline and not val36 then
+    frame8 = Instance.new("Frame")
+    frame8.BackgroundColor3 = color2
+    frame8.AnchorPoint = Vector2.new(0.5, 1)
+    frame8.Position = UDim2.new(0.5, 0, 1, -3)
+    frame8.Size = UDim2.new(0.3, 0, 0, 2)
+    frame8.Parent = frame6
+  end
+
+  local textLabel2
+
+  if val29 ~= "" then
+    textLabel2 = Instance.new("TextLabel")
+    textLabel2.BackgroundTransparency = 1
+    textLabel2.Size = UDim2.fromScale(1, 1)
+    textLabel2.Text = val29
+    textLabel2.Font = val35.font
+    textLabel2.TextSize = val34 or 15
+    textLabel2.TextColor3 = color2
+    textLabel2.Parent = frame6
+  end
+
+  val21[val28] = {
+    st = val35, cap = frame6, glow = frame3, glowKind = glowKind, stroke = uiStroke, text = textLabel2, house = frame5, scale = uiScale, underline = frame8, level = 0, offset = (val24 + val30 + val32 / 2) / val23, px = val38, py = val39, drop = drop, }
+end
+
+local function iterate(val43)
+  for index2, value2 in ipairs(val) do
+    local val44 = value2[1] * 40
+    local val45 = (index2 - 1) * 40
+
+    for index3, value3 in ipairs(value2[2]) do
+      local val46 = value3[3] * 40
+      local lower = val43.lower and value3[2]:lower() or value3[2]
+      helper5(val43, value3[1], lower, val44, val45, val46, 40, #value3[2] > 1 and 11 or val43.big or 17)
+      val44 = val44 + val46
+    end
+  end
+
+  if not val43.noRGB and val21.space then
+    local frame9 = Instance.new("Frame")
+    frame9.BackgroundColor3 = color2
+    frame9.AnchorPoint = Vector2.new(0.5, 0.5)
+    frame9.Position = UDim2.fromScale(0.5, 0.5)
+    frame9.Size = UDim2.new(0.5, 0, 0, 3)
+    frame9.Parent = val21.space.cap
+
+    createUICorner(frame9, UDim.new(1, 0))
+    helper3(frame9, "BackgroundColor3", 0.5, 0)
+  end
+end
+
+local val47
+
+local function createFrame3(val48, val49)
+  local val50 = val48.h * 40
+  local val51 = val48.w * 40
+  local val52 = val48.h * 40 + 18
+  local cable = val48.cable and 20 or 4
+  local udim = UDim.new(val48.corner, 0)
+  local val53 = val11[val48.kb]
+  local strokeColor = val48.noRGB and val48.strokeColor or nil
+
+  if val48.cable then
+    local frame10 = Instance.new("Frame")
+    frame10.ZIndex = 1
+    frame10.BackgroundColor3 = fromRGB(20, 20, 28)
+    frame10.Position = UDim2.fromOffset(val49 + val51 / 2 - 2.8000000000000003, 0)
+    frame10.Size = UDim2.fromOffset(5.6000000000000005, cable + 6)
+    frame10.Parent = content2
+
+    createUICorner(frame10, UDim.new(0, 4))
+
+    local uiStroke2 = Instance.new("UIStroke")
+    uiStroke2.Thickness = 1.5
+    uiStroke2.Parent = frame10
+
+    helper3(uiStroke2, "Color", 0.6, 0.4, strokeColor)
+
+    if val48.cable == "coil" then
+      frame10.BackgroundColor3 = fromRGB(120, 100, 80)
+
+      for j = 1, 4 do
+        local frame11 = Instance.new("Frame")
+        frame11.ZIndex = 2
+        frame11.BackgroundColor3 = val48.strokeColor
+        frame11.AnchorPoint = Vector2.new(0.5, 0)
+        frame11.Position = UDim2.fromOffset(val49 + val51 / 2, (j - 1) * (cable / 4.5))
+        frame11.Size = UDim2.fromOffset(9.6, 3)
+        frame11.Parent = content2
+      end
+    end
+  end
+
+  if val48.glowStroke then
+    local frame12 = Instance.new("Frame")
+    frame12.ZIndex = 1
+    frame12.BackgroundTransparency = 1
+    frame12.Position = UDim2.fromOffset(val49, cable)
+    frame12.Size = UDim2.fromOffset(val51, val52)
+    frame12.Parent = content2
+
+    createUICorner(frame12, udim)
+
+    local uiStroke3 = Instance.new("UIStroke")
+    uiStroke3.Thickness = 9
+    uiStroke3.Transparency = 0.78
+    uiStroke3.Parent = frame12
+
+    helper3(uiStroke3, "Color", 0.9, 0, strokeColor)
+  end
+
+  local mouseBody = Instance.new("Frame")
+  mouseBody.Name = "MouseBody"
+  mouseBody.ZIndex = 2
+  mouseBody.BackgroundColor3 = val48.base
+  mouseBody.BackgroundTransparency = val48.baseT or 0
+  mouseBody.Position = UDim2.fromOffset(val49, cable)
+  mouseBody.Size = UDim2.fromOffset(val51, val52)
+  mouseBody.Parent = content2
+
+  createUICorner(mouseBody, udim)
+
+  if val48.gradient then
+    local uiGradient2 = Instance.new("UIGradient")
+    uiGradient2.Rotation = 90
+    uiGradient2.Color = ColorSequence.new(color2, fromRGB(95, 95, 112))
+    uiGradient2.Parent = mouseBody
+  end
+
+  val22[#val22 + 1] = { inst = mouseBody, cfg = val48 }
+
+  local uiStroke4 = Instance.new("UIStroke")
+  uiStroke4.Thickness = val48.strokeT
+  uiStroke4.Parent = mouseBody
+
+  helper3(uiStroke4, "Color", 0.9, val48.strokeDim or 0.15, val48.bodyStroke or strokeColor)
+
+  local function createFrame4(val54, val55)
+    local val56 = val55 == "left" and 0 or val51 / 2 + 1.2
+    local val57 = val51 / 2 - 1.2
+
+    local frame13 = Instance.new("Frame")
+    frame13.ZIndex = 3
+    frame13.BackgroundTransparency = 1
+    frame13.ClipsDescendants = true
+    frame13.Position = UDim2.fromOffset(val49 + val56, cable)
+    frame13.Size = UDim2.fromOffset(val57, 60)
+    frame13.Parent = content2
+
+    local frame14 = Instance.new("Frame")
+    frame14.Name = val54
+    frame14.BackgroundColor3 = val48.base
+    frame14.BackgroundTransparency = val48.shellT or val48.baseT or 0
+    frame14.Position = UDim2.fromOffset(-val56, 0)
+    frame14.Size = UDim2.fromOffset(val51, val52)
+    frame14.Parent = frame13
+
+    createUICorner(frame14, udim)
+
+    if val48.gradient then
+      local uiGradient3 = Instance.new("UIGradient")
+      uiGradient3.Rotation = 90
+      uiGradient3.Color = ColorSequence.new(color2, fromRGB(95, 95, 112))
+      uiGradient3.Parent = frame14
+    end
+
+    val21[val54] = {
+      cap = frame14, shell = true, cfg = val48, level = 0, offset = (val24 + val49 + val56 + val57 / 2) / val23, }
+  end
+
+  createFrame4("mouse_left", "left")
+  createFrame4("mouse_right", "right")
+
+  if val48.split then
+    local frame15 = Instance.new("Frame")
+    frame15.ZIndex = 4
+    frame15.BackgroundColor3 = color2
+    frame15.Position = UDim2.fromOffset(val49 + val51 / 2 - 1, cable + 8)
+    frame15.Size = UDim2.fromOffset(2, 52)
+    frame15.Parent = content2
+
+    helper3(frame15, "BackgroundColor3", 0.7, 0.55, val48.lineColor or strokeColor)
+
+    local frame16 = Instance.new("Frame")
+    frame16.ZIndex = 4
+    frame16.BackgroundColor3 = color2
+    frame16.Position = UDim2.fromOffset(val49 + 1, cable + 60 - 1)
+    frame16.Size = UDim2.fromOffset(val51 - 2, 2)
+    frame16.Parent = content2
+
+    helper3(frame16, "BackgroundColor3", 0.4, 0.55, val48.lineColor or strokeColor)
+  end
+
+  if val48.bars then
+    for index4, value4 in ipairs({ 0.1, val48.w - 0.16 }) do
+      local frame17 = Instance.new("Frame")
+      frame17.ZIndex = 4
+      frame17.BackgroundColor3 = color2
+      frame17.Position = UDim2.fromOffset(val49 + value4 * 40, cable + 74)
+      frame17.Size = UDim2.fromOffset(2.4, 48)
+      frame17.Parent = content2
+
+      createUICorner(frame17, UDim.new(1, 0))
+      helper3(frame17, "BackgroundColor3", value4 > 1 and 0.35 or 0.05, 0)
+    end
+  end
+
+  if val48.side then
+    for index5, value5 in ipairs({ 1.15, 1.75 }) do
+      local frame18 = Instance.new("Frame")
+      frame18.ZIndex = 3
+      frame18.BackgroundColor3 = fromRGB(20, 20, 28)
+      frame18.Position = UDim2.fromOffset(val49 - 4, cable + value5 * 40)
+      frame18.Size = UDim2.fromOffset(8.8, 20)
+      frame18.Parent = content2
+
+      createUICorner(frame18, UDim.new(0, 5))
+
+      local uiStroke5 = Instance.new("UIStroke")
+      uiStroke5.Thickness = 1.5
+      uiStroke5.Parent = frame18
+
+      helper3(uiStroke5, "Color", 0.15 * index5, 0)
+    end
+  end
+
+  if val48.rotBars then
+    for index6, value6 in ipairs({ true, false }) do
+      local frame19 = Instance.new("Frame")
+      frame19.ZIndex = 4
+      frame19.BackgroundColor3 = color2
+      frame19.AnchorPoint = Vector2.new(0.5, 0.5)
+      frame19.Position = UDim2.fromOffset(val49 + (value6 and 8 or val51 - 8), cable + 108)
+      frame19.Size = UDim2.fromOffset(2.4, 44)
+      frame19.Rotation = value6 and -12 or 12
+      frame19.Parent = content2
+
+      helper3(frame19, "BackgroundColor3", value6 and 0.1 or 0.4, 0)
+    end
+  end
+
+  local metaTable = val53
+
+  if val48.wheelColor then
+    metaTable = setmetatable({ base = val48.wheelColor, baseT = 0, keepBase = true }, { __index = val53 })
+  end
+
+  helper5(
+    metaTable, "mouse_mid", "", val49 + val51 / 2 - 6.800000000000001, cable + 11.200000000000001, 13.600000000000001, 32, 10
+  )
+
+  helper5(
+    val53, "scroll_up", "â²", val49 + val51 / 2 - 13.200000000000001, cable + 64.80000000000001, 26.400000000000002, 13.600000000000001, 9, true
+  )
+
+  helper5(
+    val53, "scroll_down", "â¼", val49 + val51 / 2 - 13.200000000000001, cable + 80, 26.400000000000002, 13.600000000000001, 9, true
+  )
+
+  if val48.dpi then
+    local frame20 = Instance.new("Frame")
+    frame20.ZIndex = 4
+    frame20.BackgroundColor3 = color2
+    frame20.Position = UDim2.fromOffset(val49 + val51 / 2 - 6, cable + 98.4)
+    frame20.Size = UDim2.fromOffset(12, 4)
+    frame20.Parent = content2
+
+    createUICorner(frame20, UDim.new(1, 0))
+    helper3(frame20, "BackgroundColor3", 0.75, 0)
+  end
+
+  if val48.ring then
+    local frame21 = Instance.new("Frame")
+    frame21.ZIndex = 4
+    frame21.BackgroundTransparency = 1
+
+    frame21.Position = UDim2.fromOffset(
+      val49 + val51 / 2 - 13.200000000000001, cable + val50 - 26.400000000000002 - 12
+    )
+
+    frame21.Size = UDim2.fromOffset(26.400000000000002, 26.400000000000002)
+    frame21.Parent = content2
+
+    createUICorner(frame21, UDim.new(1, 0))
+
+    local uiStroke6 = Instance.new("UIStroke")
+    uiStroke6.Thickness = val48.ringT or 3
+    uiStroke6.Parent = frame21
+
+    helper3(uiStroke6, "Color", 0.2, 0, val48.ringColor or strokeColor)
+
+    local frame22 = Instance.new("Frame")
+    frame22.ZIndex = 5
+    frame22.BackgroundColor3 = color2
+    frame22.AnchorPoint = Vector2.new(0.5, 0.5)
+    frame22.Position = UDim2.fromScale(0.5, 0.5)
+    frame22.Size = UDim2.fromScale(0.3, 0.3)
+    frame22.Parent = frame21
+
+    createUICorner(frame22, UDim.new(1, 0))
+
+    val47 = {
+      dot = frame22, R = 7.128000000000001, noRGB = val48.noRGB, lit = val48.lit, }
+  end
+
+  local element4 = createFrame2(helper3, 13, 0.5, strokeColor)
+  element4.AnchorPoint = Vector2.new(0.5, 0.5)
+  element4.Position = UDim2.fromOffset(val49 + val51 / 2, cable + val50 + 4)
+  element4.Size = UDim2.fromOffset(val51 * 0.7, 16)
+  element4.Parent = content2
+
+  return val51, val52, cable
+end
+
+local function helper7(val58)
+  local val59 = val2[val58.KeyCode.Name]
+
+  if val59 then
+    return val59
+  else
+    local lower2 = val58.KeyCode.Name:lower()
+
+    if #lower2 == 1 and val21[lower2] then
+      return lower2
+    end
+
+    return nil
+  end
+end
+
+local val60 = true
+local val61 = 0
+
+local function helper8(val62)
+  if not (val60 or val62) then
+    return
+  else
+    local scale = teclado.scale.Scale
+    mouse.scale.Scale = scale
+    local position = teclado.frame.Position
+
+    mouse.frame.Position = UDim2.new(
+      position.X.Scale, position.X.Offset + (val61 + 26 - 10) * scale, position.Y.Scale, position.Y.Offset
+    )
+
+    return
+  end
+end
+
+local val63
+
+local function helper9(val64, val65)
+  val63[val64] = os.clock() + val65
+end
+
+local function iterate2()
+  teclado.content:ClearAllChildren()
+  mouse.content:ClearAllChildren()
+
+  table.clear(val21)
+  table.clear(val17)
+  table.clear(val22)
+
+  local val66 = 0
+  val47 = nil
+
+  for index7, value7 in ipairs(val) do
+    local val67 = value7[1] * 40
+
+    for index8, value8 in ipairs(value7[2]) do
+      val67 = val67 + value8[3] * 40
+    end
+
+    val66 = math.max(val66, val67)
+  end
+
+  val61 = val66
+  local element5 = val12[val14]
+  val23 = val61 + 26 + element5.w * 40
+  content2 = teclado.content
+  val24 = 0
+  iterate(val11[val13])
+  teclado.frame.Size = UDim2.fromOffset(val61 + 4, 204)
+  content2 = mouse.content
+  val24 = val61 + 26 - 10
+  local val68, val69, val70 = createFrame3(element5, 10)
+  mouse.frame.Size = UDim2.fromOffset(10 + val68 + 10, val70 + val69 + 4)
+  helper8()
+end
+
+local function safeCall()
+  local val71, success = pcall(iterate2)
+
+  if not val71 then
+    warn("[InputOverlay] Error al construir: " .. tostring(success))
+  end
+
+  return val71, success
+end
+
+local val72, val73 = safeCall()
+local val74 = {}
+local val75 = {}
+val63 = {}
+local menu
+
+userInputService.InputBegan:Connect(function(input, p26)
+  if input.UserInputType == Enum.UserInputType.Keyboard then
+    if userInputService:GetFocusedTextBox() then
+      return
+    elseif input.KeyCode == Enum.KeyCode.F2 then
+      if menu then
+        menu.Visible = not menu.Visible
+      end
+
+      return
+    else
+      local val76 = helper7(input)
+
+      if val76 then
+        val74[val76] = true
+      end
+
+      return
+    end
+  elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+    val74.mouse_left = true
+  elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
+    val74.mouse_right = true
+  elseif input.UserInputType == Enum.UserInputType.MouseButton3 then
+    val74.mouse_mid = true
+  elseif input.UserInputType == Enum.UserInputType.Touch and not p26 then
+    val75.mouse_left = true
+
+    input.Changed:Connect(function()
+      if input.UserInputState == Enum.UserInputState.End then
+        val75.mouse_left = false
+      end
+    end)
+  end
+end)
+
+userInputService.InputEnded:Connect(function(input2)
+  if input2.UserInputType == Enum.UserInputType.Keyboard then
+    local val77 = helper7(input2)
+
+    if val77 then
+      val74[val77] = nil
+    end
+  elseif input2.UserInputType == Enum.UserInputType.MouseButton1 then
+    val74.mouse_left = nil
+  elseif input2.UserInputType == Enum.UserInputType.MouseButton2 then
+    val74.mouse_right = nil
+  elseif input2.UserInputType == Enum.UserInputType.MouseButton3 then
+    val74.mouse_mid = nil
+  end
+end)
+
+userInputService.InputChanged:Connect(function(input3)
+  if input3.UserInputType == Enum.UserInputType.MouseWheel then
+    helper9(input3.Position.Z > 0 and "scroll_up" or "scroll_down", 0.15)
+  end
+end)
+
+userInputService.JumpRequest:Connect(function() helper9("space", 0.2) end)
+
+local function iterate3(val78)
+  for index9, value9 in ipairs(val78) do
+    value9.inst[value9.prop] = value9.fixed or helper(value9.offset):Lerp(color, value9.dim)
+  end
+end
+
+local vector = Vector2.new(0, 0)
+local val79, val80
+
+runService.RenderStepped:Connect(function(delta)
+  local character = localPlayer.Character
+  local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+  local currentCamera = workspace.CurrentCamera
+
+  if humanoid and currentCamera then
+    local moveDirection = humanoid.MoveDirection
+
+    if moveDirection.Magnitude > 0.1 then
+      local vectorToObjectSpace = currentCamera.CFrame:VectorToObjectSpace(moveDirection)
+
+      val75.w = vectorToObjectSpace.Z < -0.35
+      val75.s = vectorToObjectSpace.Z > 0.35
+      val75.a = vectorToObjectSpace.X < -0.35
+      val75.d = vectorToObjectSpace.X > 0.35
+    else
+      val75.w = false
+      val75.s = false
+      val75.a = false
+      val75.d = false
+    end
+  end
+
+  if currentCamera then
+    local val81, val82 = currentCamera.CFrame:ToOrientation()
+
+    if val79 then
+      local val83 = val82 - val79
+
+      if val83 > math.pi then
+        val83 = val83 - 2 * math.pi
+      elseif val83 < -math.pi then
+        val83 = val83 + 2 * math.pi
+      end
+
+      local val84 = math.max(delta, 0.0041666666666667)
+      vector = vector:Lerp(Vector2.new(-val83, -(val81 - val80)) / val84 * 0.3, math.min(1, delta * 14))
+    end
+
+    val79 = val82
+    val80 = val81
+  end
+
+  if val47 and val47.dot.Parent then
+    local unit = vector
+
+    if unit.Magnitude > 1 then
+      unit = unit.Unit
+    end
+
+    val47.dot.Position = UDim2.new(0.5, unit.X * val47.R, 0.5, unit.Y * val47.R)
+    local val85 = math.min(1, unit.Magnitude * 1.5)
+
+    if val47.noRGB then
+      val47.dot.BackgroundColor3 = color2:Lerp(val47.lit, val85)
+    else
+      val47.dot.BackgroundColor3 = color2:Lerp(helper(0.2), val85)
+    end
+  end
+
+  local val86 = os.clock()
+  local val87 = math.min(1, delta * 22)
+  local element6 = val3[val4]
+  local light = element6.light
+  local lerp
+
+  for key, value10 in pairs(val21) do
+    local val88 = val74[key] or val75[key] or val63[key] and val63[key] > val86
+    value10.level = value10.level + ((val88 and 1 or 0) - value10.level) * val87
+    local level = value10.level
+    local object = helper(value10.offset)
+
+    if value10.shell then
+      local cfg = value10.cfg
+      local lit = cfg.noRGB and cfg.lit
+
+      local lerp2 = lit
+      lerp2 = lit or object:Lerp(color, 0.05)
+
+      local shellT = cfg.shellT or cfg.baseT or 0
+      local shellLitT = cfg.shellLitT or 0
+      local base = cfg.base
+
+      if light and not cfg.noRGB then
+        base = fromRGB(222, 222, 228)
+        shellT = math.min(shellT, 0.1)
+      end
+
+      value10.cap.BackgroundColor3 = base:Lerp(lerp2, level)
+      value10.cap.BackgroundTransparency = shellT + (shellLitT - shellT) * level
+    else
+      local st = value10.st
+      local lit2 = st.noRGB and st.lit
+
+      local lerp3 = lit2
+      lerp3 = lit2 or object:Lerp(color, st.litDim or 0.2)
+
+      local baseT = st.baseT or 0
+      local litT = st.litT or 0
+      local base2 = st.base
+
+      if st.idleAccent then
+        base2 = object:Lerp(color, st.idleAccent)
+      elseif light and not st.noRGB and not st.keepBase then
+        base2 = fromRGB(228, 228, 234)
+        baseT = math.min(baseT, 0.12)
+      end
+
+      value10.cap.BackgroundColor3 = base2:Lerp(lerp3, level)
+      value10.cap.BackgroundTransparency = baseT + (litT - baseT) * level
+      value10.cap.Position = UDim2.fromOffset(value10.px, value10.py + value10.drop * level)
+
+      if value10.scale then
+        value10.scale.Scale = 1 - st.scaleDown * level
+      end
+
+      value10.stroke.Thickness = st.strokeT + level
+
+      if st.houseAccent and value10.house then
+        value10.house.BackgroundColor3 = object:Lerp(color, st.houseAccent)
+      end
+
+      if st.noRGB then
+        value10.stroke.Color = st.strokeColor
+
+        if value10.text then
+          value10.text.TextColor3 = st.textColor:Lerp(st.litText, level)
+        end
+      else
+        local lerp4 = object:Lerp(color, st.strokeDim or 0.35)
+        value10.stroke.Color = lerp4:Lerp(object:Lerp(color2, 0.6), level)
+
+        if value10.text then
+          if light and not st.idleAccent then
+            lerp = fromRGB(25, 25, 30)
+          elseif st.textWhite or st.idleAccent then
+            lerp = color2
+          else
+            lerp = object:Lerp(color2, 0.25)
+          end
+
+          value10.text.TextColor3 = lerp:Lerp(element6.litText or color2, level)
+        end
+      end
+
+      if value10.glowKind == "fill" then
+        value10.glow.BackgroundColor3 = object
+        value10.glow.BackgroundTransparency = 0.86 - 0.52 * level
+      elseif value10.glowKind == "stroke" then
+        value10.glow.Color = object
+        value10.glow.Transparency = 0.82 - 0.45 * level
+      end
+
+      if value10.underline then
+        value10.underline.BackgroundColor3 = object:Lerp(color2, 0.4 * level)
+        value10.underline.Size = UDim2.new(0.3 + 0.6 * level, 0, 0, 2 + level)
+      end
+    end
+  end
+
+  iterate3(val17)
+  iterate3(val18)
+
+  for index10, value11 in ipairs(val22) do
+    local cfg2 = value11.cfg
+
+    if light and not cfg2.noRGB then
+      value11.inst.BackgroundColor3 = fromRGB(215, 215, 222)
+      value11.inst.BackgroundTransparency = math.min(cfg2.baseT or 0, 0.1)
+    else
+      value11.inst.BackgroundColor3 = cfg2.base
+      value11.inst.BackgroundTransparency = cfg2.baseT or 0
+    end
+  end
+
+  for index11, value12 in ipairs(val15) do
+    value12.grad.Rotation = val86 * 70 % 360
+  end
+end)
+
+local val89 = false
+local val90, position2, position3, val91
+
+for index12, value13 in ipairs(val15) do
+  local element7 = value13
+
+  element7.plate.InputBegan:Connect(function(input4)
+    if not val89 then
+      return
+    end
+
+    if input4.UserInputType == Enum.UserInputType.MouseButton1
+      or input4.UserInputType == Enum.UserInputType.Touch then
+      val91 = val60 and teclado or element7
+      val90 = true
+      position2 = input4.Position
+      position3 = val91.frame.Position
+
+      input4.Changed:Connect(function()
+        if input4.UserInputState == Enum.UserInputState.End then
+          val90 = false
+        end
+      end)
+    end
+  end)
+end
+
+menu = Instance.new("Frame")
+menu.Name = "Menu"
+menu.BackgroundColor3 = fromRGB(14, 14, 20)
+menu.Position = UDim2.new(0.5, -125, 0, 70)
+menu.Size = UDim2.fromOffset(250, 0)
+menu.AutomaticSize = Enum.AutomaticSize.Y
+
+local inputOverlayMenu = Instance.new("ScreenGui")
+inputOverlayMenu.Name = "InputOverlayMenu"
+inputOverlayMenu.ResetOnSpawn = false
+inputOverlayMenu.IgnoreGuiInset = true
+inputOverlayMenu.DisplayOrder = 500
+inputOverlayMenu.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+inputOverlayMenu.Parent = playerGui
+
+menu.Parent = inputOverlayMenu
+createUICorner(menu, UDim.new(0, 12))
+
+local uiStroke7 = Instance.new("UIStroke")
+uiStroke7.Thickness = 2
+uiStroke7.Parent = menu
+
+helper4(uiStroke7, "Color", 0.3, 0)
+
+local uiListLayout2 = Instance.new("UIListLayout")
+uiListLayout2.SortOrder = Enum.SortOrder.LayoutOrder
+uiListLayout2.Parent = menu
+
+local header = Instance.new("Frame")
+header.Name = "Header"
+header.Active = true
+header.LayoutOrder = 1
+header.BackgroundTransparency = 1
+header.Size = UDim2.new(1, 0, 0, 38)
+header.Parent = menu
+
+local textLabel3 = Instance.new("TextLabel")
+textLabel3.BackgroundTransparency = 1
+textLabel3.Position = UDim2.fromOffset(12, 0)
+textLabel3.Size = UDim2.new(1, -52, 1, 0)
+textLabel3.Font = Enum.Font.GothamBlack
+textLabel3.TextSize = 13
+textLabel3.TextXAlignment = Enum.TextXAlignment.Left
+textLabel3.Text = "AJUSTES val7  Â·  F2 oculta"
+textLabel3.TextColor3 = color2
+textLabel3.Parent = header
+
+helper4(textLabel3, "TextColor3", 0.1, 0)
+
+local body = Instance.new("Frame")
+body.Name = "Body"
+body.LayoutOrder = 2
+body.BackgroundTransparency = 1
+body.Size = UDim2.new(1, 0, 0, 0)
+body.AutomaticSize = Enum.AutomaticSize.Y
+body.Parent = menu
+
+local uiGridLayout = Instance.new("UIGridLayout")
+uiGridLayout.CellSize = UDim2.new(0.5, -4, 0, 36)
+uiGridLayout.CellPadding = UDim2.fromOffset(6, 6)
+uiGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+uiGridLayout.Parent = body
+
+local uiPadding = Instance.new("UIPadding")
+local udim2 = UDim.new(0, 2)
+local udim3 = UDim.new(0, 8)
+
+uiPadding.PaddingTop = udim2
+uiPadding.PaddingBottom = udim3
+
+local udim4 = UDim.new(0, 8)
+local udim5 = UDim.new(0, 8)
+
+uiPadding.PaddingLeft = udim4
+uiPadding.PaddingRight = udim5
+uiPadding.Parent = body
+
+local textButton = Instance.new("TextButton")
+textButton.Text = "â"
+textButton.Font = Enum.Font.GothamBlack
+textButton.TextSize = 18
+textButton.TextColor3 = color2
+textButton.BackgroundColor3 = fromRGB(34, 34, 46)
+textButton.AnchorPoint = Vector2.new(1, 0.5)
+textButton.Position = UDim2.new(1, -8, 0.5, 0)
+textButton.Size = UDim2.fromOffset(30, 26)
+textButton.Parent = header
+
+createUICorner(textButton, UDim.new(0, 7))
+
+textButton.Activated:Connect(function()
+  body.Visible = not body.Visible
+  textButton.Text = body.Visible and "â" or "+"
+end)
+
+local val92, position4, position5
+
+header.InputBegan:Connect(function(input5)
+  if input5.UserInputType == Enum.UserInputType.MouseButton1
+    or input5.UserInputType == Enum.UserInputType.Touch then
+    val92 = true
+    position4 = input5.Position
+    position5 = menu.Position
+
+    input5.Changed:Connect(function()
+      if input5.UserInputState == Enum.UserInputState.End then
+        val92 = false
+      end
+    end)
+  end
+end)
+
+userInputService.InputChanged:Connect(function(input6)
+  if not (input6.UserInputType == Enum.UserInputType.MouseMovement
+    or input6.UserInputType == Enum.UserInputType.Touch) then
+    return
+  end
+
+  if val90 and val91 then
+    local element8 = input6.Position - position2
+
+    val91.frame.Position = UDim2.new(
+      position3.X.Scale, position3.X.Offset + element8.X, position3.Y.Scale, position3.Y.Offset + element8.Y
+    )
+
+    if val60 then
+      helper8()
+    end
+  end
+
+  if val92 then
+    local element9 = input6.Position - position4
+
+    menu.Position = UDim2.new(
+      position5.X.Scale, position5.X.Offset + element9.X, position5.Y.Scale, position5.Y.Offset + element9.Y
+    )
+  end
+end)
+
+local count = 0
+
+local function createTextButton(text2, fn2)
+  count = count + 1
+
+  local textButton2 = Instance.new("TextButton")
+  textButton2.LayoutOrder = count
+  textButton2.Text = text2
+  textButton2.Font = Enum.Font.GothamBold
+  textButton2.TextSize = 12
+  textButton2.TextWrapped = true
+  textButton2.TextColor3 = color2
+  textButton2.BackgroundColor3 = fromRGB(34, 34, 46)
+  textButton2.Parent = body
+
+  createUICorner(textButton2, UDim.new(0, 8))
+  textButton2.Activated:Connect(function() fn2(textButton2) end)
+  return textButton2
+end
+
+local val93 = true
+
+createTextButton("Overlay: ON", function(p28)
+  val93 = not val93
+
+  for index13, value14 in ipairs(val15) do
+    value14.frame.Visible = val93
+  end
+
+  p28.Text = val93 and "Overlay: ON" or "Overlay: OFF"
+end)
+
+createTextButton("Mover: NO", function(p29)
+  val89 = not val89
+
+  for index14, value15 in ipairs(val15) do
+    value15.moveStroke.Enabled = val89
+  end
+
+  p29.Text = val89 and "Mover: SI (arrastra)" or "Mover: NO"
+
+  if not val89 then
+    val90 = false
+  end
+end)
+
+createTextButton("Mouse: UNIDO", function(p30)
+  val60 = not val60
+
+  if val60 then
+    helper8(true)
+  end
+
+  p30.Text = val60 and "Mouse: UNIDO" or "Mouse: SEPARADO"
+end)
+
+createTextButton("Luces: " .. val3[val4].name, function(p31)
+  val4 = val4 % #val3 + 1
+  p31.Text = "Luces: " .. val3[val4].name
+  helper2()
+end)
+
+createTextButton("CKO HUB: " .. val11[val13].name, function(p32)
+  val13 = val13 % #val11 + 1
+  p32.Text = "CKO HUB: " .. val11[val13].name
+  safeCall()
+end)
+
+createTextButton("Mouse: " .. val12[val14].name, function(p33)
+  val14 = val14 % #val12 + 1
+  p33.Text = "Mouse: " .. val12[val14].name
+  safeCall()
+end)
+
+local val94 = true
+
+createTextButton("Fondo: SI", function(p34)
+  val94 = not val94
+
+  for index15, value16 in ipairs(val15) do
+    value16.plate.BackgroundTransparency = val94 and 0.12 or 1
+    value16.stroke.Enabled = val94
+    value16.bg.Enabled = val94
+  end
+
+  p34.Text = val94 and "Fondo: SI" or "Fondo: NO"
+end)
+
+local function helper10(scale2)
+  teclado.scale.Scale = scale2
+  mouse.scale.Scale = scale2
+  helper8()
+end
+
+createTextButton("Tamano  +", function() helper10(math.min(2, teclado.scale.Scale + 0.1)) end)
+createTextButton("Tamano  -", function() helper10(math.max(0.4, teclado.scale.Scale - 0.1)) end)
+
+createTextButton("Centrar abajo", function()
+  local scale3 = teclado.scale.Scale
+  local val95 = math.max(teclado.frame.Size.Y.Offset, mouse.frame.Size.Y.Offset)
+
+  teclado.frame.Position = UDim2.new(
+    0.5, -(val61 + 26 - 10 + mouse.frame.Size.X.Offset) * scale3 / 2, 1, -val95 * scale3 - 30
+  )
+
+  helper8(true)
+end)
+
+if not val72 then
+  local textLabel4 = Instance.new("TextLabel")
+  textLabel4.LayoutOrder = 3
+  textLabel4.BackgroundTransparency = 1
+  textLabel4.Size = UDim2.new(1, -16, 0, 0)
+  textLabel4.AutomaticSize = Enum.AutomaticSize.Y
+  textLabel4.TextWrapped = true
+  textLabel4.Font = Enum.Font.Code
+  textLabel4.TextSize = 11
+  textLabel4.TextXAlignment = Enum.TextXAlignment.Left
+  textLabel4.TextColor3 = fromRGB(255, 90, 90)
+  textLabel4.Text = "ERROR: " .. tostring(val73)
+  textLabel4.Parent = menu
+end
+
+local footer = Instance.new("Frame")
+footer.Name = "Footer"
+footer.LayoutOrder = 9
+footer.BackgroundTransparency = 1
+footer.Size = UDim2.new(1, 0, 0, 26)
+footer.Parent = menu
+
+local element10 = createFrame2(helper4, 12, 0.5)
+element10.Size = UDim2.fromScale(1, 1)
+element10.Parent = footer
+
+local menuToggle = Instance.new("TextButton")
+menuToggle.Name = "MenuToggle"
+menuToggle.Text = "MENU"
+menuToggle.Font = Enum.Font.GothamBlack
+menuToggle.TextSize = 13
+menuToggle.TextColor3 = color2
+menuToggle.BackgroundColor3 = fromRGB(18, 18, 26)
+menuToggle.AnchorPoint = Vector2.new(1, 0)
+menuToggle.Position = UDim2.new(1, -10, 0, 48)
+menuToggle.Size = UDim2.fromOffset(58, 36)
+menuToggle.Parent = inputOverlayMenu
+
+createUICorner(menuToggle, UDim.new(0, 12))
+
+local uiStroke8 = Instance.new("UIStroke")
+uiStroke8.Thickness = 2
+uiStroke8.Parent = menuToggle
+
+helper4(uiStroke8, "Color", 0, 0)
+menuToggle.Activated:Connect(function() menu.Visible = not menu.Visible end)
+print("[InputOverlay] val7 listo. Boton MENU arriba a la derecha, o F2 en PC.")
