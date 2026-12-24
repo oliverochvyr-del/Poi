@@ -7456,7 +7456,6 @@ do
     local UserInputService = game:GetService("UserInputService")
     local LP = Players.LocalPlayer
 
-    -- ---------- TRIGGER BOT (estilo Vertix Hub: raycast desde la mira) ----------
     local triggerEnabled = false
     local TR = { ultimo = 0, delay = 0.3 }
     local tbParams = RaycastParams.new()
@@ -7572,7 +7571,6 @@ do
         end)
     end)
 
-    -- ---------- TECLADO VISUAL ----------
     local KB_URL = "https://raw.githubusercontent.com/oliverochvyr-del/Poi/refs/heads/main/Teclado"
     local kbGuis = {}
     local function tecladoSet(v)
@@ -7591,11 +7589,9 @@ do
         end
     end
 
-    -- ---------- UI (solo switch on/off del trigger) ----------
     Aimbot:Section({ Title = "triggerbot", Icon = "crosshair" })
     Aimbot:Toggle({
-        Title = "Triggerbot",
-        Desc = "Dispara al apuntar a un enemigo (estilo Vertix).",
+        Title = "triggerbot",
         Value = false,
         Callback = function(v)
             triggerEnabled = v and true or false
@@ -7606,7 +7602,7 @@ do
     Settings:Section({ Title = "teclado visual", Icon = "keyboard" })
     Settings:Toggle({
         Title = "teclado visual",
-        Default = false,
+        Value = false,
         Callback = function(v) tecladoSet(v) end
     })
 end
