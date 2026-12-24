@@ -7536,13 +7536,14 @@ do
     end
 
     -- ---------- UI en Settings ----------
-    Settings:Section({ Title = "triggerbot", Icon = "crosshair" })
-    Settings:Toggle({
+    Aimbot:Section({ Title = "triggerbot", Icon = "crosshair" })
+    Aimbot:Dropdown({
         Title = "triggerbot",
-        Default = false,
-        Callback = function(v) triggerSet(v) end
+        Values = { "Apagado", "Encendido" },
+        Value = "Apagado",
+        Callback = function(v) triggerSet(v == "Encendido") end
     })
-    Settings:Slider({
+    Aimbot:Slider({
         Title = "radio triggerbot",
         Value = { Min = 5, Max = 120, Default = 35 },
         Callback = function(v) TB.radius = v end
