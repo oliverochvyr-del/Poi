@@ -7449,78 +7449,134 @@ do
 end
 
 if CKOHUB.FinishInitialization then 
--- ===== TRIGGER BOT + TECLADO VISUAL (activables desde Settings) =====
+-- ===== TRIGGER BOT (Vertix) + TECLADO VISUAL =====
 do
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
+    local UserInputService = game:GetService("UserInputService")
     local LP = Players.LocalPlayer
-    local camera = workspace.CurrentCamera
 
-    -- ---------- TRIGGER BOT ----------
-    local TB = { on = false, radius = 35, conn = nil, last = 0 }
+    -- ---------- TRIGGER BOT (estilo Vertix Hub: raycast desde la mira) ----------
+    local triggerEnabled = false
+    local TR = { ultimo = 0, delay = 0.3 }
+    local tbParams = RaycastParams.new()
+    tbParams.FilterType = Enum.RaycastFilterType.Exclude
 
-    local function enemigoBajoMira()
-        local cam = workspace.CurrentCamera
-        local center = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
-        local myChar = LP.Character
-        if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return false end
-        for _, p in ipairs(Players:GetPlayers()) do
-            if p ~= LP and esEnemigoValido(p) then
-                local c = p.Character
-                local head = c and c:FindFirstChild("Head")
-                if head then
-                    local pos, on = cam:WorldToViewportPoint(head.Position)
-                    if on and pos.Z > 0 and (Vector2.new(pos.X, pos.Y) - center).Magnitude <= TB.radius then
-                        -- línea de visión: el primer golpe debe ser el enemigo (wall check)
-                        local params = RaycastParams.new()
-                        params.FilterType = Enum.RaycastFilterType.Exclude
-                        params.FilterDescendantsInstances = { myChar }
-                        local origen = cam.CFrame.Position
-                        local hit = workspace:Raycast(origen, head.Position - origen, params)
-                        if hit and hit.Instance and hit.Instance:IsDescendantOf(c) then
-                            return true
-                        end
-                    end
+    local function pistolaEnMano()
+        local ch = LP.Character
+        if not ch then return nil end
+        for _, t in ipairs(ch:GetChildren()) do
+            if esPistola and esPistola(t) then
+                return t
+            end
+        end
+        return ch:FindFirstChildOfClass("Tool")
+    end
+
+    local function vivo()
+        local ch = LP.Character
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        return ch, (hum ~= nil and hum.Health > 0)
+    end
+
+    local slMod, camMod
+    local function shiftlockPuesto()
+        if slMod == nil then
+            slMod = false
+            pcall(function()
+                slMod = require(game:GetService("ReplicatedStorage").Client.Controllers.ShiftLockController.ShiftLock) or false
+            end)
+        end
+        if slMod then
+            local ok, r = pcall(function() return slMod:IsLocked() end)
+            if ok and r == true then return true end
+        end
+        if camMod == nil then
+            camMod = false
+            pcall(function()
+                local pm = LP:WaitForChild("PlayerScripts", 2):WaitForChild("PlayerModule", 2)
+                camMod = require(pm):GetCameras() or false
+            end)
+        end
+        if camMod then
+            local ok, r = pcall(function()
+                local ml = camMod.activeMouseLockController
+                return ml and ml:GetIsMouseLocked()
+            end)
+            if ok and r == true then return true end
+        end
+        local pg = LP:FindFirstChild("PlayerGui")
+        local bg = pg and pg:FindFirstChild("ShiftLockButton")
+        if bg then
+            for _, d in ipairs(bg:GetDescendants()) do
+                if d:IsA("ImageLabel") or d:IsA("ImageButton") then
+                    local im = tostring(d.Image):lower()
+                    if im:find("mouselock_on", 1, true) then return true end
                 end
             end
         end
-        return false
-    end
-
-    local function disparar()
-        local tool = LP.Character and LP.Character:FindFirstChildOfClass("Tool")
-        if not tool then return end
+        local r = false
         pcall(function()
-            if mouse1press then
-                mouse1press() task.wait(0.02) mouse1release()
-            elseif mouse1click then
-                mouse1click()
-            else
-                tool:Activate()
-            end
+            r = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
         end)
+        return r
     end
 
-    local function triggerSet(v)
-        TB.on = v and true or false
-        if TB.conn then TB.conn:Disconnect() TB.conn = nil end
-        if TB.on then
-            TB.conn = RunService.Heartbeat:Connect(function()
-                if not TB.on then return end
-                if os.clock() - TB.last < 0.05 then return end
-                TB.last = os.clock()
-                if enemigoBajoMira() then disparar() end
-            end)
-        end
+    local function miraReal(cam)
+        local ok, m = pcall(function()
+            return UserInputService:GetMouseLocation()
+        end)
+        if ok and m then return m end
+        return cam.ViewportSize / 2
     end
+
+    pcall(function()
+        if getgenv().CKO_trgConn then
+            getgenv().CKO_trgConn:Disconnect()
+        end
+    end)
+
+    getgenv().CKO_trgConn = RunService.Heartbeat:Connect(function()
+        if not triggerEnabled then return end
+        local ahora = os.clock()
+        if ahora - TR.ultimo < TR.delay then return end
+
+        local ch, ok = vivo()
+        if not ok then return end
+        if estaEnLobby and estaEnLobby() then return end
+
+        local arma = pistolaEnMano()
+        if not arma then return end
+
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+
+        local p = shiftlockPuesto() and (cam.ViewportSize / 2) or miraReal(cam)
+        local ray = cam:ViewportPointToRay(p.X, p.Y)
+        tbParams.FilterDescendantsInstances = { ch }
+        local res = workspace:Raycast(ray.Origin, ray.Direction * 1500, tbParams)
+        if not (res and res.Instance) then return end
+
+        local modelo = res.Instance:FindFirstAncestorOfClass("Model")
+        local pl = modelo and Players:GetPlayerFromCharacter(modelo)
+        if not (pl and pl ~= LP and esEnemigoValido and esEnemigoValido(pl)) then return end
+
+        TR.ultimo = ahora
+        pcall(function()
+            arma:Activate()
+            task.delay(0.05, function()
+                if arma.Parent == ch then
+                    pcall(function() arma:Deactivate() end)
+                end
+            end)
+        end)
+    end)
 
     -- ---------- TECLADO VISUAL ----------
     local KB_URL = "https://raw.githubusercontent.com/oliverochvyr-del/Poi/refs/heads/main/Teclado"
     local kbGuis = {}
-    local kbOn = false
     local function tecladoSet(v)
-        kbOn = v and true or false
-        if not kbOn then
+        if not v then
             for _, g in ipairs(kbGuis) do pcall(function() g:Destroy() end) end
             kbGuis = {}
             return
@@ -7535,18 +7591,16 @@ do
         end
     end
 
-    -- ---------- UI en Settings ----------
+    -- ---------- UI (solo switch on/off del trigger) ----------
     Aimbot:Section({ Title = "triggerbot", Icon = "crosshair" })
-    Aimbot:Dropdown({
-        Title = "triggerbot",
-        Values = { "Apagado", "Encendido" },
-        Value = "Apagado",
-        Callback = function(v) triggerSet(v == "Encendido") end
-    })
-    Aimbot:Slider({
-        Title = "radio triggerbot",
-        Value = { Min = 5, Max = 120, Default = 35 },
-        Callback = function(v) TB.radius = v end
+    Aimbot:Toggle({
+        Title = "Triggerbot",
+        Desc = "Dispara al apuntar a un enemigo (estilo Vertix).",
+        Value = false,
+        Callback = function(v)
+            triggerEnabled = v and true or false
+            if not v then TR.ultimo = 0 end
+        end
     })
 
     Settings:Section({ Title = "teclado visual", Icon = "keyboard" })
