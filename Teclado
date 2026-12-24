@@ -1079,7 +1079,7 @@ textLabel3.Size = UDim2.new(1, -52, 1, 0)
 textLabel3.Font = Enum.Font.GothamBlack
 textLabel3.TextSize = 13
 textLabel3.TextXAlignment = Enum.TextXAlignment.Left
-textLabel3.Text = "AJUSTES val7  •  F2 oculta"
+textLabel3.Text = "AJUSTES v7  •  F2 oculta"
 textLabel3.TextColor3 = color2
 textLabel3.Parent = header
 
@@ -1329,4 +1329,4 @@ uiStroke8.Parent = menuToggle
 
 helper4(uiStroke8, "Color", 0, 0)
 menuToggle.Activated:Connect(function() menu.Visible = not menu.Visible end)
-print("[InputOverlay] val7 listo. Boton MENU arriba a la derecha, o F2 en PC.")
+print("[InputOverlay] v7 listo. Boton MENU arriba a la derecha, o F2 en PC.")
